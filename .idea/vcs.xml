@@ -2,5 +2,9 @@
 <project version="4">
   <component name="VcsDirectoryMappings">
     <mapping directory="" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/YueShu-boot" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/YueShu-busi" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/YueShu-core" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/YueShu-system" vcs="Git" />
   </component>
 </project>
