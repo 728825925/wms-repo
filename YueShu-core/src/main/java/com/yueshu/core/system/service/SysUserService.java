@@ -4,9 +4,10 @@ import com.yueshu.core.common.PageQuery;
 import com.yueshu.core.common.PageResult;
 import com.yueshu.core.system.domain.dto.SysUserAddDto;
 import com.yueshu.core.system.domain.dto.SysUserEditDTO;
+import com.yueshu.core.system.domain.dto.SysUserPersonalDataDto;
 import com.yueshu.core.system.domain.dto.SysUserQueryDTO;
-import com.yueshu.system.entity.SysUserDO;
-import com.yueshu.system.vo.UserInfoVO;
+import com.yueshu.core.system.domain.entity.SysUserDO;
+import com.yueshu.core.system.domain.vo.UserInfoVO;
 
 import java.util.List;
 
@@ -20,6 +21,8 @@ public interface SysUserService {
      * @return 用户信息
      */
     UserInfoVO getUserInfo();
+
+    void updatePersonalData(SysUserPersonalDataDto dto);
 
     /**
      * 分页查询用户列表
@@ -66,12 +69,7 @@ public interface SysUserService {
      */
     void resetPassword(Long userId);
     
-    /**
-     * 锁定/解锁用户
-     * @param userId 用户ID
-     */
-    void toggleLock(Long userId);
-    
+
     /**
      * 检查用户名是否存在
      * @param account 用户名
@@ -84,5 +82,5 @@ public interface SysUserService {
      * @param deptId 部门ID
      * @return 用户列表
      */
-    List<SysUserDO> getUsersByDeptId(Long deptId);
+    Long getUsersByDeptId(Long deptId);
 }

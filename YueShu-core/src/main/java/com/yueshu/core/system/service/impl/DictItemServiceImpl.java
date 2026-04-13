@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.yueshu.core.common.LogFormat;
 import com.yueshu.core.common.PageQuery;
 import com.yueshu.core.common.PageResult;
+import com.yueshu.core.system.annotation.Meta;
+import com.yueshu.core.system.domain.base.BaseDO;
 import com.yueshu.core.system.domain.dto.DictItemDTO;
 import com.yueshu.core.system.domain.entity.DictItemDO;
 import com.yueshu.core.system.domain.entity.DictTypeDO;
@@ -12,9 +14,6 @@ import com.yueshu.core.system.mapper.DictTypeMapper;
 import com.yueshu.core.system.service.DictItemService;
 import com.yueshu.core.util.PageUtils;
 import com.yueshu.core.util.RedisCacheUtils;
-import com.yueshu.system.annotation.Meta;
-import com.yueshu.system.entity.BaseDO;
-import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.BeanUtils;
@@ -62,7 +61,7 @@ public class DictItemServiceImpl implements DictItemService {
     public Map<String, List<DictItemDO>> listByTypeCodes(List<String> typeCodes) {
         Function<List<String>, Map<String, List<DictItemDO>>> dbDataFunction = (missedKeys) -> {
             List<DictTypeDO> dictTypes = dictTypeMapper.selectList(new LambdaQueryWrapper<DictTypeDO>().in(DictTypeDO::getTypeCode, missedKeys));
-            if (dictTypes.size() == 0) {
+            if (dictTypes.isEmpty()) {
                 // 直接返回空值 增加容错 减少报错
                 return new HashMap<>();
                 //            Assert.isTrue(dictTypes.size() == missedKeys.size(), ResultCode.PARAMETER_NO_DATA);
@@ -71,15 +70,17 @@ public class DictItemServiceImpl implements DictItemService {
             List<DictItemDO> dictItems = dictItemMapper.selectList(new LambdaQueryWrapper<DictItemDO>().in(DictItemDO::getTypeId, idToTypeCodeMap.keySet()));
             return dictItems.stream().collect(Collectors.groupingBy(item -> idToTypeCodeMap.get(item.getTypeId())));
         };
-        return RedisCacheUtils.getListByKeys(CACHE_KAY, typeCodes, dbDataFunction);
+        return RedisCacheUtils.getListByKeys(CACHE_KAY, typeCodes, dbDataFunction, DictItemDO.class);
     }
 
     @Override
     public void add(DictItemDTO dto) {
         DictItemDO dictItemDO = new DictItemDO();
         BeanUtils.copyProperties(dto, dictItemDO);
-        dictItemDO.setStatus(0);
         dictItemMapper.insert(dictItemDO);
+        DictTypeDO dictTypeDO = dictTypeMapper.selectById(dto.getTypeId());
+        String typeCode = dictTypeDO.getTypeCode();
+        this.listByTypeCodes(Collections.singletonList(typeCode));
     }
 
     @Override
@@ -88,7 +89,11 @@ public class DictItemServiceImpl implements DictItemService {
         DictItemDO dictItemDO = dictItemMapper.selectById(dto.getId());
         BeanUtils.copyProperties(dto, dictItemDO);
         dictItemMapper.updateById(dictItemDO);
-        clearDictCacheByTypeId(dictItemDO.getTypeId());
+        Long typeId = dictItemMapper.selectById(dto.getId()).getTypeId();
+        clearDictCacheByTypeId(typeId);
+        DictTypeDO dictTypeDO = dictTypeMapper.selectById(typeId);
+        String typeCode = dictTypeDO.getTypeCode();
+        this.listByTypeCodes(Collections.singletonList(typeCode));
     }
 
     @Override
@@ -100,17 +105,18 @@ public class DictItemServiceImpl implements DictItemService {
         typeIdList.forEach(this::clearDictCacheByTypeId);
     }
 
-    @PostConstruct
+    @Transactional
     public void preloadAllDictItemsToRedis() {
         CompletableFuture.runAsync(() -> {
             try {
                 List<DictTypeDO> allTypes = dictTypeMapper.selectList(null);
-                Map<Long, List<DictItemDO>> itemMapByTypeId = dictItemMapper.selectList(null).stream().collect(Collectors.groupingBy(DictItemDO::getTypeId));
+                Map<Long, List<DictItemDO>> itemMapByTypeId = dictItemMapper.selectList(new LambdaQueryWrapper<DictItemDO>().orderByAsc(DictItemDO::getSort)).stream().collect(Collectors.groupingBy(DictItemDO::getTypeId));
 
                 allTypes.forEach(item -> {
                     String typeCode = item.getTypeCode();
                     String cacheKey = "dict:item:" + typeCode;
-                    List<DictItemDO> items = itemMapByTypeId.getOrDefault(item.getId(), new ArrayList<>());
+                    List<DictItemDO> items = itemMapByTypeId.getOrDefault(item.getId(), new ArrayList<>()).stream().sorted(Comparator.comparing(DictItemDO::getSort)).toList();
+
                     redisTemplate.opsForValue().set(cacheKey, items, Duration.ofHours(1));
                 });
                 log.info(LogFormat.buildSysInfo("更新字典数据到Redis成功"));

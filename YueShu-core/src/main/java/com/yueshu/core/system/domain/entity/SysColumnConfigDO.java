@@ -2,17 +2,19 @@ package com.yueshu.core.system.domain.entity;
 
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.yueshu.system.annotation.Meta;
-import com.yueshu.system.entity.BaseDO;
+import com.yueshu.core.system.annotation.Meta;
+import com.yueshu.core.system.domain.base.BaseDO;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 import lombok.experimental.Accessors;
 
+/**
+ * @author yuetao
+ * 字段配置
+ */
+@EqualsAndHashCode(callSuper = true)
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -32,8 +34,7 @@ public class SysColumnConfigDO extends BaseDO<SysColumnConfigDO> {
     @TableField("class_name")
     @Meta(label = "类名")
     private String className;
-//    @NotBlank(message = "字段名不能为空")
-//    @Size(max = 64, message = "字段名长度不能超过64个字符")
+
     @TableField("field")
     @Meta(label = "字段")
     private String field;
@@ -41,6 +42,18 @@ public class SysColumnConfigDO extends BaseDO<SysColumnConfigDO> {
     @TableField("dict_code")
     @Meta(label = "字典编码")
     private String dictCode;
+
+    @TableField("select_api")
+    @Meta(label = "下拉框值来源api")
+    private String selectApi;
+
+    @TableField("select_label")
+    @Meta(label = "下拉框值label")
+    private String selectLabel;
+
+    @TableField("select_value")
+    @Meta(label = "下拉框值value")
+    private String selectValue;
 
     @NotBlank(message = "显示名称不能为空")
     @Size(max = 64, message = "显示名称长度不能超过64个字符")
@@ -54,7 +67,7 @@ public class SysColumnConfigDO extends BaseDO<SysColumnConfigDO> {
 
     @TableField("is_search_condition")
     @Meta(label = "是否为搜索条件")
-        private Boolean isSearchCondition;
+    private Boolean isSearchCondition;
 
     @TableField("search_sort")
     @Meta(label = "搜索表单排序")
@@ -106,7 +119,7 @@ public class SysColumnConfigDO extends BaseDO<SysColumnConfigDO> {
     private Integer sort;
 
     @NotBlank(message = "类型不能为空")
-    @Pattern(regexp = "string|number|date|enum", message = "列类型只能是 string/number/date/enum")
+    @Pattern(regexp = "string|number|date|enum|dateRange", message = "列类型只能是 string/number/date/enum/dateRange")
     @TableField("type")
     @Meta(label = "类型")
     private String type;

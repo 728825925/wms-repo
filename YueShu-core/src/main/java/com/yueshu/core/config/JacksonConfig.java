@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Configuration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
-//Springboot默认序列化工具 对返回时间进行改造
+// 默认序列化工具 对返回时间进行改造
 @Configuration
 public class JacksonConfig {
     private static final String DATE_TIME_FORMAT = "yyyy-MM-dd HH:mm:ss";
@@ -30,6 +30,10 @@ public class JacksonConfig {
         module.addDeserializer(LocalDateTime.class, localDateTimeDeserializer);
 
         ObjectMapper objectMapper = new ObjectMapper();
+        objectMapper.configure(
+                com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,
+                false
+        );
         objectMapper.registerModule(module);
         return objectMapper;
     }

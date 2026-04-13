@@ -4,7 +4,7 @@ package com.yueshu.core.common;
  * 响应状态码枚举
  */
 public enum ResultCode {
-    SUCCESS(200, "操作成功"),
+    SUCCESS(20000, "操作成功"),
     FAILED(500, "服务器内部错误"),
     HAS_RELATIONS(500,"存在关联数据,删除失败"),
     VALIDATE_FAILED(400, "参数校验失败"),
@@ -13,6 +13,7 @@ public enum ResultCode {
     NOT_FOUND(404, "资源不存在"),
     METHOD_NOT_ALLOWED(405, "请求方法不支持"),
     PARAMETER_NO_DATA(4001,"请求中包含无数据的参数"),
+    UNIQUENESS_CHECK_FAILED(4002,"数据唯一性校验失败,请检查编码、名称、单号等关键信息"),
     INTERNAL_SERVER_ERROR(500, "服务器内部错误"),
     SERVICE_UNAVAILABLE(503, "服务不可用"),
 
@@ -21,7 +22,9 @@ public enum ResultCode {
     USER_PASSWORD_ERROR(1002, "密码输入错误"),
     USER_ACCOUNT_LOCKED(1003, "用户账号被锁定"),
     USER_NOT_LOGIN(1004, "用户未登录"),
-    
+    USER_MAX_COUNT_LIMIT(1005, "租户用户数量达到最大值"),
+
+
     // 用户管理相关
     USER_ACCOUNT_EXISTS(1005, "用户名已存在"),
     USER_ADD_FAILED(1006, "新增用户失败"),
@@ -34,6 +37,7 @@ public enum ResultCode {
     // 角色管理相关
     ROLE_NOT_EXIST(1101, "角色不存在"),
     ROLE_CODE_EXISTS(1102, "角色编码已存在"),
+    ROLE_NAME_EXISTS(1102, "角色名称已存在"),
     ROLE_ADD_FAILED(1103, "新增角色失败"),
     ROLE_UPDATE_FAILED(1104, "更新角色失败"),
     ROLE_DELETE_FAILED(1105, "删除角色失败"),

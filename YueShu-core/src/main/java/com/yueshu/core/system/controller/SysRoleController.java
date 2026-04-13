@@ -5,8 +5,9 @@ import com.yueshu.core.common.PageQuery;
 import com.yueshu.core.common.PageResult;
 import com.yueshu.core.common.Result;
 import com.yueshu.core.system.domain.dto.SysRoleDTO;
+import com.yueshu.core.system.domain.dto.SysRoleUpdateDTO;
+import com.yueshu.core.system.domain.entity.SysRoleDO;
 import com.yueshu.core.system.service.SysRoleService;
-import com.yueshu.system.entity.SysRoleDO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -22,68 +23,48 @@ public class SysRoleController {
     @Autowired
     private SysRoleService roleService;
 
-    @SaCheckPermission("system:role:list")
-    @PostMapping("/list")
+    @SaCheckPermission("role:view")
+    @PostMapping("/base-list")
     @Operation(summary = "分页查询角色列表")
     public Result<PageResult<SysRoleDO>> listRoles(@RequestBody PageQuery<SysRoleDO> query) {
         return Result.success(roleService.listRoles(query));
     }
 
-//    @SaCheckPermission("system:role:list")
+    @SaCheckPermission("role:view")
     @GetMapping("/all")
     @Operation(summary = "获取所有角色")
     public Result<List<SysRoleDO>> getAllRoles() {
         return Result.success(roleService.listRoles());
     }
 
-    //    @SaCheckPermission("system:role:add")
-    @PostMapping
+    @SaCheckPermission("role:add")
+    @PostMapping("/base-add")
     @Operation(summary = "新增角色")
     public Result<Void> addRole(@Valid @RequestBody SysRoleDTO role) {
         roleService.addRole(role);
         return Result.success();
     }
 
-    //    @SaCheckPermission("system:role:edit")
-    @PutMapping
+    @SaCheckPermission("role:edit")
+    @PutMapping("/base-update")
     @Operation(summary = "更新角色")
-    public Result<Void> updateRole(@Valid @RequestBody SysRoleDTO role) {
+    public Result<Void> updateRole(@Valid @RequestBody SysRoleUpdateDTO role) {
         roleService.updateRole(role);
         return Result.success();
     }
 
-    @SaCheckPermission("system:role:delete")
-    @DeleteMapping
+    @SaCheckPermission("role:delete")
+    @DeleteMapping("/base-delete")
     @Operation(summary = "删除角色")
-    public Result<Void> deleteRole(@RequestParam List<Long> roleId) {
-        roleService.deleteRole(roleId);
+    public Result<Void> deleteRole(@RequestParam List<Long> ids) {
+        roleService.deleteRole(ids);
         return Result.success();
     }
 
-    @SaCheckPermission("system:role:assign")
-    @PostMapping("/{roleId}/assign")
-    @Operation(summary = "分配权限")
-    public Result<Void> assignPermissions(@PathVariable Long roleId, @RequestBody List<Long> menuIds) {
-        roleService.assignPermissions(roleId, menuIds);
-        return Result.success();
-    }
 
-    @GetMapping("/{roleId}")
-    @Operation(summary = "获取角色详情")
-    public Result<SysRoleDO> getRoleById(@PathVariable Long roleId) {
-        return Result.success(roleService.getRoleById(roleId));
-    }
-
-    @SaCheckPermission("system:role:assign")
-    @GetMapping("/{roleId}/menus")
-    @Operation(summary = "获取角色已分配的菜单")
-    public Result<List<Long>> getRoleMenus(@PathVariable Long roleId) {
-        return Result.success(roleService.getRoleMenus(roleId));
-    }
-
-    @SaCheckPermission("system:role:setting")
+    @SaCheckPermission("role:edit")
     @PostMapping("/grantPermissions/{roleId}")
-    @Operation(summary = "获取角色已分配的菜单")
+    @Operation(summary = "保存角色已分配的菜单")
     public Result<List<Long>> grantPermissions(@PathVariable Long roleId, @RequestBody List<Long> menuIds) {
         roleService.grantPermissions(roleId, menuIds);
         return Result.success();

@@ -15,7 +15,7 @@ public class Condition {
     private Object value;
 
     public enum Operator {
-        EQ, NE, LIKE, NOT_LIKE, GT, LT, GE, LE, IN, NOT_IN, IS_NULL, IS_NOT_NULL
+        EQ, NE, LIKE, NOT_LIKE, GT, LT, GE, LE, IN, NOT_IN, IS_NULL, IS_NOT_NULL, BETWEEN
     }
 
 

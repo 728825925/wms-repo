@@ -1,18 +1,22 @@
 package com.yueshu.core.util;
 
+import com.alibaba.fastjson2.JSON;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 
 import java.time.Duration;
-import java.util.*;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 public class RedisCacheUtils {
 
 
-    public static <T> Map<String, List<T>> getListByKeys(String prefix, List<String> keys, Function<List<String>, Map<String, List<T>>> dbDataFunction) {
+    public static <T> Map<String, List<T>> getListByKeys(String prefix, List<String> keys, Function<List<String>, Map<String, List<T>>> dbDataFunction, Class<T> clazz) {
         if (keys.isEmpty()) {
-            return new HashMap<>(); // 直接返回空Map，避免无意义的Redis查询
+            // 直接返回空Map，避免无意义的Redis查询
+            return new HashMap<>();
         }
         RedisTemplate redisTemplate = SpringContextUtil.getBean(RedisTemplate.class);
         List<String> fullKeys = keys.stream().map(item -> prefix + item).toList();
@@ -28,7 +32,8 @@ public class RedisCacheUtils {
                 Object value = cachedValues.get(i);
                 if (value != null) {
                     if (value instanceof List<?>) {
-                        List<T> cachedList = (List<T>) value;
+//                        List<T> cachedList = (List<T>) value;
+                        List<T> cachedList = JSON.parseArray(value.toString(), clazz);
                         resultMap.put(keys.get(i), cachedList);
                     }
                 }
@@ -40,7 +45,7 @@ public class RedisCacheUtils {
                 .toList();
 
         //未命中缓存走db查出来的数据
-        if (needQueryKeys.size() > 0) {
+        if (!needQueryKeys.isEmpty()) {
             Map<String, List<T>> dbDataList = dbDataFunction.apply(needQueryKeys);
             dbDataList.forEach((key, value) -> {
                 if (!resultMap.containsKey(key)) {

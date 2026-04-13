@@ -1,5 +1,6 @@
 package com.yueshu.core.system.domain.dto;
 
+import com.yueshu.core.system.enumclass.UserStatus;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -17,7 +18,7 @@ public class SysUserQueryDTO {
 
     private Long deptId;
 
-    private String account;
+    private String username;
 
     private String phone;
 
@@ -25,11 +26,11 @@ public class SysUserQueryDTO {
 
     private String realName;
 
-//    private String password;
+    private Long bindDeptId;
 
     private String nickName;
 
-    private Integer lockFlag;
+    private UserStatus userStatus;
 
     private String avatar;
 
@@ -46,4 +47,6 @@ public class SysUserQueryDTO {
     private Integer version;
 
     private String remark;
+
+    private Integer status;
 }

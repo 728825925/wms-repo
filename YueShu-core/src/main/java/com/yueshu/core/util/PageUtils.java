@@ -12,11 +12,12 @@ public class PageUtils {
     /**
      * 构建分页查询并执行查询逻辑
      *
-     * @param query 分页参数对象
+     * @param query         分页参数对象
      * @param queryExecutor 查询执行器（如 userMapper::selectPage）
-     * @param <T> 实体类型
+     * @param <T>           实体类型
      * @return 分页结果
      */
+
     public static <T> PageResult<T> buildPage(PageQuery<T> query,
                                               BiFunction<Page<T>, QueryWrapper<T>, Page<T>> queryExecutor) {
         // 校验 pageNum / pageSize

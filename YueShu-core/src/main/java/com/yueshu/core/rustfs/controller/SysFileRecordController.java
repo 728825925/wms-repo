@@ -1,0 +1,74 @@
+package com.yueshu.core.rustfs.controller;
+
+import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
+import com.yueshu.core.common.Result;
+import com.yueshu.core.rustfs.RustFSStorageService;
+import com.yueshu.core.rustfs.SysFileRecord;
+import com.yueshu.core.rustfs.SysFileRecordService;
+import com.yueshu.core.rustfs.dto.RustFsEvent;
+import com.yueshu.core.rustfs.dto.UploadRequest;
+import com.yueshu.core.system.domain.base.BaseController;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/system/rustfs")
+@Tag(name = "文件管理", description = "文件相关操作")
+public class SysFileRecordController extends BaseController<SysFileRecord, SysFileRecord, SysFileRecord> {
+    @Override
+    public String getPermissionPrefix() {
+        return "";
+    }
+
+    @Autowired
+    private SysFileRecordService sysFileRecordService;
+
+    @Override
+    public List<SFunction<SysFileRecord, ?>> uniqueField() {
+        return List.of();
+    }
+
+    @Autowired
+    private RustFSStorageService rustFsStorageService;
+
+    @PostMapping(value = "/upload-url")
+    @Operation(summary = "获取上传文件的链接")
+    public Result<String> getPresignedUploadUrl(@RequestBody UploadRequest uploadRequest) {
+        return Result.success(rustFsStorageService.getPresignedUploadUrl(uploadRequest));
+    }
+
+
+    @GetMapping("/download-url")
+    @Operation(summary = "生成带过期时间的下载链接")
+    public Result<String> getDownloadUrl(@RequestParam("filePath") String filePath) {
+        return Result.success(rustFsStorageService.getDownloadUrl(filePath));
+    }
+
+    @GetMapping("/preview-url")
+    @Operation(summary = "生成带过期时间的预览链接")
+    public Result<String> getPreview(@RequestParam("filePath") String filePath) {
+        return Result.success(rustFsStorageService.getPreviewUrl(filePath));
+    }
+
+    @GetMapping("/list-by-biz")
+    @Operation(summary = "按业务模块和业务ID查询文件")
+    public Result<List<SysFileRecord>> listByBiz(@RequestParam("bizModule") com.yueshu.core.rustfs.BizModule bizModule,
+                                                 @RequestParam("bizId") Long bizId) {
+        return Result.success(sysFileRecordService.listByBiz(bizModule, bizId));
+    }
+
+    @PostMapping(value = "/upload-event-hook")
+    @Operation(summary = "文件hook")
+    public Result<String> uploadEventHook(@RequestHeader(value = "authorization", required = false) String
+                                                  authHeader,
+                                          @RequestBody RustFsEvent event
+    ) {
+        sysFileRecordService.afterUploadHook(event, authHeader);
+        return Result.success();
+    }
+
+}

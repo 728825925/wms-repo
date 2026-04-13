@@ -13,14 +13,14 @@ import java.util.List;
 @Builder
 public class PageResult<T> {
     private List<T> records;
-    private Long pageNum;
+    private Long current;
     private Long pageSize;
     private Long total;
 
     public static <T> PageResult<T> success(com.baomidou.mybatisplus.extension.plugins.pagination.Page<T> page) {
         return PageResult.<T>builder()
                 .records(page.getRecords())
-                .pageNum(page.getCurrent())
+                .current(page.getCurrent())
                 .pageSize(page.getSize())
                 .total(page.getTotal())
                 .build();

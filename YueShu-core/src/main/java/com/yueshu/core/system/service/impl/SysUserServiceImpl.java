@@ -7,19 +7,23 @@ import com.yueshu.core.common.Assert;
 import com.yueshu.core.common.PageQuery;
 import com.yueshu.core.common.PageResult;
 import com.yueshu.core.common.ResultCode;
-import com.yueshu.core.system.domain.dto.SysUserAddDto;
-import com.yueshu.core.system.domain.dto.SysUserEditDTO;
-import com.yueshu.core.system.domain.dto.SysUserQueryDTO;
+import com.yueshu.core.context.UserContext;
+import com.yueshu.core.exception.BusinessException;
+import com.yueshu.core.system.domain.base.BaseDO;
+import com.yueshu.core.system.domain.dto.*;
+import com.yueshu.core.system.domain.entity.SysRoleDO;
+import com.yueshu.core.system.domain.entity.SysUserDO;
+import com.yueshu.core.system.domain.entity.SysUserRoleDO;
+import com.yueshu.core.system.domain.entity.TenantDO;
+import com.yueshu.core.system.domain.vo.UserInfoVO;
+import com.yueshu.core.system.enumclass.UserStatus;
+import com.yueshu.core.system.mapper.SysRoleMapper;
 import com.yueshu.core.system.mapper.SysUserMapper;
 import com.yueshu.core.system.mapper.SysUserRoleMapper;
+import com.yueshu.core.system.mapper.TenantMapper;
 import com.yueshu.core.system.service.SysMenuService;
 import com.yueshu.core.system.service.SysUserService;
 import com.yueshu.core.util.PageUtils;
-import com.yueshu.system.dto.SysUserDTO;
-import com.yueshu.system.entity.BaseDO;
-import com.yueshu.system.entity.SysUserDO;
-import com.yueshu.system.entity.SysUserRoleDO;
-import com.yueshu.system.vo.UserInfoVO;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -27,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -46,20 +51,25 @@ public class SysUserServiceImpl implements SysUserService {
     @Autowired
     private SysMenuService menuService;
 
+    @Autowired
+    private TenantMapper tenantMapper;
+
     @Override
     public UserInfoVO getUserInfo() {
         long userId = StpUtil.getLoginIdAsLong();
         SysUserDO user = userMapper.selectById(userId);
         // 获取用户权限和角色
+        List<String> roles = StpUtil.getRoleList();
         List<String> permissions = StpUtil.getPermissionList();
-        List<Long> roles = StpUtil.getRoleList().stream().map(Long::parseLong).toList();
 
         SysUserDTO sysUserDTO = new SysUserDTO();
         BeanUtils.copyProperties(user, sysUserDTO);
+
         return UserInfoVO.builder()
                 .token(StpUtil.getTokenValue())
+                .tenantName(StpUtil.getSession().get("tenantName").toString())
                 .userInfo(sysUserDTO)
-                .permissions(permissions)
+                .perms(permissions)
                 .roles(roles)
                 .build();
     }
@@ -68,7 +78,16 @@ public class SysUserServiceImpl implements SysUserService {
     public PageResult<SysUserQueryDTO> listUsers(PageQuery<SysUserDO> query) {
         PageResult<SysUserDO> page = PageUtils.buildPage(query, userMapper::selectPage);
         List<SysUserDO> records = page.getRecords();
-        List<Long> ids = records.stream().map(BaseDO::getId).toList();
+        List<Long> ids = records.stream().map(BaseDO::getId).collect(Collectors.toList());
+        if (ids.isEmpty()) {
+            PageResult<SysUserQueryDTO> result = new PageResult<>();
+            result.setPageSize(page.getPageSize());
+            result.setCurrent(page.getCurrent());
+            result.setTotal(page.getTotal());
+            result.setRecords(Collections.emptyList());
+            return result;
+        }
+
         Map<Long, List<Long>> roleIdMapByUserId = userRoleMapper.selectList(new LambdaQueryWrapper<SysUserRoleDO>().in(SysUserRoleDO::getUserId, ids))
                 .stream().collect(Collectors.groupingBy(SysUserRoleDO::getUserId,
                         Collectors.mapping(SysUserRoleDO::getRoleId, Collectors.toList())));
@@ -80,7 +99,7 @@ public class SysUserServiceImpl implements SysUserService {
         }).collect(Collectors.toList());
         PageResult<SysUserQueryDTO> newPage = new PageResult<>();
         newPage.setPageSize(page.getPageSize());
-        newPage.setPageNum(page.getPageNum());
+        newPage.setCurrent(page.getCurrent());
         newPage.setTotal(page.getTotal());
         newPage.setRecords(collect);
         return newPage;
@@ -89,16 +108,26 @@ public class SysUserServiceImpl implements SysUserService {
     @Override
     @Transactional
     public void addUser(SysUserAddDto user) {
-        // 检查用户名是否已存在
-        Assert.isTrue(!checkAccountExists(user.getAccount()), ResultCode.USER_ACCOUNT_EXISTS);
+        Long tenantId = UserContext.getCurrentUser().getTenantId();
+        if (tenantId != null) {
+            TenantDO tenantDO = tenantMapper.selectById(tenantId);
+            Long maxUser = tenantDO.getMaxUser();
 
-        // 加密密码
-//        user.setPassword(PasswordUtil.encrypt(user.getPassword()));
+            Long userCount = userMapper.selectCount(null);
+            if (userCount >= maxUser) {
+                throw new BusinessException(ResultCode.USER_MAX_COUNT_LIMIT);
+            }
+        }
+
+        // 检查用户名是否已存在
+        Assert.isTrue(!checkAccountExists(user.getUsername()), ResultCode.USER_ACCOUNT_EXISTS);
+
+
         SysUserDO userDO = new SysUserDO();
         BeanUtils.copyProperties(user, userDO);
-        userDO.setLockFlag(0); // 默认未锁定
+        userDO.setUserStatus(UserStatus.ACTIVE);
         userDO.encryptPassword();
-//        user.insert();
+
         Assert.isTrue(userDO.insert(), ResultCode.USER_ADD_FAILED);
     }
 
@@ -106,38 +135,25 @@ public class SysUserServiceImpl implements SysUserService {
     @Transactional
     public void updateUser(SysUserEditDTO user) {
         SysUserDO existingUser = userMapper.selectById(user.getId());
-//        Assert.notNull(existingUser, ResultCode.USER_NOT_EXIST);
-
         BeanUtils.copyProperties(user, existingUser);
-
-        if (!CollectionUtils.isEmpty(user.getRoleId()) && user.getId() != null) {
-            userRoleMapper.delete(new LambdaQueryWrapper<SysUserRoleDO>().eq(SysUserRoleDO::getUserId, user.getId()));
-            List<SysUserRoleDO> list = user.getRoleId().stream().map(item -> new SysUserRoleDO(user.getId(), item)).toList();
-            userRoleMapper.insert(list);
-        }
-
         existingUser.updateById();
-        // 如果修改了用户名，需要检查是否重复
-//        if (!existingUser.getAccount().equals(user.getAccount())) {
-//            Assert.isTrue(!checkAccountExists(user.getAccount()), ResultCode.USER_ACCOUNT_EXISTS);
-//        }
-
-        // 如果修改了密码，需要重新加密
-//        if (user.getPassword() != null && !user.getPassword().equals("******")) {
-//            user.setPassword(PasswordUtil.encrypt(user.getPassword()));
-//        } else {
-//            user.setPassword(null); // 不更新密码
-//        }
-
-//        Assert.isTrue(user.updateById(), ResultCode.USER_UPDATE_FAILED);
     }
+
+    @Autowired
+    private SysRoleMapper roleMapper;
 
     @Override
     @Transactional
     public void deleteUser(List<Long> userIds) {
-        List<SysUserDO> users = userMapper.selectBatchIds(userIds);
-        Assert.state(users.stream().anyMatch(item -> "admin".equals(item.getAccount())), ResultCode.SUPER_ADMIN_PROTECTED);
-
+        List<SysUserRoleDO> sysUserRoleDOS = userRoleMapper.selectList(new LambdaQueryWrapper<SysUserRoleDO>().in(SysUserRoleDO::getUserId, userIds));
+        if (!CollectionUtils.isEmpty(sysUserRoleDOS)) {
+            List<Long> roleIds = sysUserRoleDOS.stream().map(SysUserRoleDO::getRoleId).toList();
+            List<SysRoleDO> sysRoleDOS = roleMapper.selectBatchIds(roleIds);
+            List<String> roleCode = sysRoleDOS.stream().map(SysRoleDO::getRoleCode).toList();
+            if (roleCode.contains("PLATFORM_ADMIN") || roleCode.contains("TENANT_ADMIN")) {
+                throw new BusinessException(ResultCode.SUPER_ADMIN_PROTECTED);
+            }
+        }
         userMapper.deleteByIds(userIds);
         // 删除用户角色关联
         userRoleMapper.delete(new LambdaQueryWrapper<SysUserRoleDO>()
@@ -181,30 +197,25 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
-    public void toggleLock(Long userId) {
-        SysUserDO user = userMapper.selectById(userId);
-        Assert.notNull(user, ResultCode.USER_NOT_EXIST);
-
-        // 检查是否为超级管理员
-        Assert.isTrue(!isSuperAdmin(userId), ResultCode.SUPER_ADMIN_PROTECTED);
-
-        // 切换锁定状态
-        user.setLockFlag(user.getLockFlag() == 0 ? 1 : 0);
-
-        Assert.isTrue(user.updateById(), ResultCode.USER_LOCK_FAILED);
+    @Transactional
+    public void updatePersonalData(SysUserPersonalDataDto dto) {
+        long userId = StpUtil.getLoginIdAsLong();
+        SysUserDO sysUserDO = userMapper.selectById(userId);
+        BeanUtils.copyProperties(dto, sysUserDO);
+        sysUserDO.encryptPassword();
+        sysUserDO.updateById();
     }
 
     @Override
-    public boolean checkAccountExists(String account) {
+    public boolean checkAccountExists(String username) {
         return userMapper.selectCount(new LambdaQueryWrapper<SysUserDO>()
-                .eq(SysUserDO::getAccount, account)) > 0;
+                .eq(SysUserDO::getUsername, username)) > 0;
     }
 
     @Override
-    public List<SysUserDO> getUsersByDeptId(Long deptId) {
-        return userMapper.selectList(new LambdaQueryWrapper<SysUserDO>()
-                .eq(SysUserDO::getDeptId, deptId)
-                .eq(SysUserDO::getLockFlag, 0)); // 只查询未锁定的用户
+    public Long getUsersByDeptId(Long deptId) {
+        return userMapper.selectCount(new LambdaQueryWrapper<SysUserDO>()
+                .eq(SysUserDO::getBindDeptId, deptId));
     }
 
     /**

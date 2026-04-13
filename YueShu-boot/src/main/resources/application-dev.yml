@@ -1,0 +1,33 @@
+spring:
+  data:
+    redis:
+      host: 127.0.0.1  # Redis地址
+      port: 6379
+      database: 0
+    # 数据库相关配置
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    type: com.zaxxer.hikari.HikariDataSource
+    url: jdbc:postgresql://localhost:5432/postgres?currentSchema=public
+    username: myuser
+    password: mypassword
+    hikari:
+      pool-name: WMS-HikariCP
+      connection-timeout: 30000
+      maximum-pool-size: 20
+      minimum-idle: 5
+      idle-timeout: 600000
+      max-lifetime: 1800000
+rustfs:
+  endpoint: http://172.20.10.3:9000
+  access-key: admin
+  secret-key: yuetao1999!(((
+  region: us-east-1
+  bucket: psi-bucket
+  expiration-minute: 1440
+  upload-size: 52428800
+  webhook:
+    token: MySecretToken123!
+kkfileview:
+  url: http://172.20.10.3:8012 # KK 服务地址
+  base-url: http://172.20.10.3:8012/onlinePreview?url=

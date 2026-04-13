@@ -1,0 +1,4 @@
+package com.yueshu.core.notification;
+
+public class NotifyTemplate {
+}

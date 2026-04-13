@@ -1,15 +1,16 @@
 package com.yueshu.core.system.domain.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
-import com.yueshu.system.annotation.Meta;
-import com.yueshu.system.entity.BaseDO;
+import com.yueshu.core.system.annotation.Meta;
+import com.yueshu.core.system.domain.base.BaseDO;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.*;
 import lombok.experimental.Accessors;
 
 /**
- * 字典类型实体
+ * @author yuetao
+ *  字典类型实体
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -32,7 +33,4 @@ public class DictTypeDO extends BaseDO<DictTypeDO> {
     @Meta(label = "字典类型名称")
     private String typeName;
 
-    @TableField("status")
-    @Meta(label = "状态")
-    private Integer status; // 0=启用，1=禁用
 } 

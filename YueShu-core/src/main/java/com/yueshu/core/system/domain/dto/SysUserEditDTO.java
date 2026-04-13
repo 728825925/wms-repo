@@ -1,10 +1,9 @@
 package com.yueshu.core.system.domain.dto;
 
+import com.yueshu.core.system.enumclass.UserStatus;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
-import java.util.List;
 
 @Data
 @AllArgsConstructor
@@ -16,13 +15,7 @@ public class SysUserEditDTO {
 
     private String email;
 
-    private String account;
-
     private String realName;
 
-    private String password;
-
-    private String nickName;
-
-    private List<Long> roleId;
+    private UserStatus userStatus;
 }

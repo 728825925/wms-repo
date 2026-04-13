@@ -31,6 +31,6 @@ public class PageQuery<T> {
      * 获取 pageSize，若为空则返回默认值 10
      */
     public Long getPageSize() {
-        return pageSize == null ? 10L : Math.min(Math.max(pageSize, 1L), 100L); // 可加范围限制
+        return pageSize == null ? 10L : Math.min(Math.max(pageSize, 1L), 10000L);
     }
 }

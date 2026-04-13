@@ -10,6 +10,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @Builder
 public class PageSort {
-    private String field;       // 排序字段名
-    private boolean ascending;  // 是否升序（true=ASC, false=DESC）
+    // 排序字段名
+    private String field;
+    // 是否升序（true=ASC, false=DESC）
+    private String order;
 }

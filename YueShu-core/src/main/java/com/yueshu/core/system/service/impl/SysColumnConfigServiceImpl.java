@@ -3,11 +3,12 @@ package com.yueshu.core.system.service.impl;
 import com.yueshu.core.common.LogFormat;
 import com.yueshu.core.common.PageQuery;
 import com.yueshu.core.common.PageResult;
+import com.yueshu.core.system.domain.base.BaseDO;
 import com.yueshu.core.system.domain.entity.SysColumnConfigDO;
 import com.yueshu.core.system.mapper.SysColumnConfigMapper;
 import com.yueshu.core.system.service.SysColumnConfigService;
+import com.yueshu.core.util.ColumnConfigGenerator;
 import com.yueshu.core.util.PageUtils;
-import com.yueshu.system.entity.BaseDO;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.reflections.Reflections;
@@ -24,8 +25,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.stream.Collectors;
 
-import static com.yueshu.core.system.ColumnConfigGenerator.generateFromEntity;
-
 @Service
 @Slf4j
 public class SysColumnConfigServiceImpl implements SysColumnConfigService {
@@ -37,7 +36,7 @@ public class SysColumnConfigServiceImpl implements SysColumnConfigService {
     private Executor taskExecutor;
 
     private static final Reflections REFLECTIONS = new Reflections(new ConfigurationBuilder()
-            .forPackages("") // 空字符串表示扫描整个类路径
+            .forPackages("") // 空字符串扫描整个类路径
             .addScanners(Scanners.SubTypes));
 
     public static Set<Class<? extends BaseDO>> scanAllSubclassesOfBaseDO() {
@@ -60,7 +59,7 @@ public class SysColumnConfigServiceImpl implements SysColumnConfigService {
                             return !columnConfigMap.containsKey(packagePathArr[packagePathArr.length - 1]);
                         })
                         .flatMap(item -> {
-                            List<SysColumnConfigDO> configs = generateFromEntity(item);
+                            List<SysColumnConfigDO> configs = ColumnConfigGenerator.generateFromEntity(item);
                             return configs.stream();
                         }).toList();
                 sysColumnConfigMapper.insert(columnConfigList);

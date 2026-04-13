@@ -1,8 +1,8 @@
 package com.yueshu.core.system.domain.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
-import com.yueshu.system.annotation.Meta;
-import com.yueshu.system.entity.BaseDO;
+import com.yueshu.core.system.annotation.Meta;
+import com.yueshu.core.system.domain.base.BaseDO;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -48,7 +48,4 @@ public class DictItemDO extends BaseDO<DictItemDO> {
     @Meta(label = "排序")
     private Integer sort;
 
-    @TableField("status")
-    @Meta(label = "状态")
-    private Integer status; // 0=启用，1=禁用
 } 
