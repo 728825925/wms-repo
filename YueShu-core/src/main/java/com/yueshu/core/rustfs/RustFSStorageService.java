@@ -8,7 +8,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
@@ -17,11 +19,12 @@ import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequ
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Base64;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class RustFSStorageService {
@@ -43,11 +46,11 @@ public class RustFSStorageService {
     @Autowired
     private SysFileRecordService fileRecordService;
 
-    @Value("${kkfileview.base-url}")
-    private String kkBaseUrl;
-
     @Value("${rustfs.upload-size}")
     private Integer maxFileSize;
+
+    @Value("${rustfs.public-assets-dir:public-assets}")
+    private String publicAssetsDir;
 
 
     /**
@@ -101,34 +104,154 @@ public class RustFSStorageService {
      * @return 文件的输入流
      */
     public String getDownloadUrl(String filePath) {
+        return buildPresignedGetUrl(filePath, "attachment");
+    }
+
+    /**
+     * 生成临时预览链接（inline）
+     */
+    public String getPreviewUrl(String filePath) {
+        return buildPresignedGetUrl(filePath, "inline");
+    }
+
+    /**
+     * 按 recordId 批量获取预览链接（inline）
+     */
+    public Map<Long, String> batchGetPreviewUrlByRecordIds(List<Long> recordIds) {
+        if (recordIds == null || recordIds.isEmpty()) return Collections.emptyMap();
+        List<Long> validIds = recordIds.stream().filter(id -> id != null && id > 0).distinct().toList();
+        if (validIds.isEmpty()) return Collections.emptyMap();
+        List<SysFileRecord> records = fileRecordService.listByIds(validIds);
+        if (records == null || records.isEmpty()) return Collections.emptyMap();
+        return records.stream()
+                .filter(record -> record.getId() != null && record.getFilePath() != null && !record.getFilePath().isBlank())
+                .collect(Collectors.toMap(
+                        SysFileRecord::getId,
+                        record -> resolvePreviewUrl(record.getFilePath()),
+                        (left, right) -> left
+                ));
+    }
+
+    /**
+     * 按 filePath 批量获取预览链接：
+     * - 命中 public-assets-dir：返回可直接访问的对象 URL
+     * - 其他路径：返回预签名预览 URL（inline）
+     */
+    public Map<String, String> batchGetPreviewUrlByFilePaths(List<String> filePaths) {
+        if (filePaths == null || filePaths.isEmpty()) return Collections.emptyMap();
+        List<String> validPaths = filePaths.stream()
+                .filter(path -> path != null && !path.isBlank())
+                .distinct()
+                .toList();
+        if (validPaths.isEmpty()) return Collections.emptyMap();
+        return validPaths.stream().collect(Collectors.toMap(
+                path -> path,
+                this::resolvePreviewUrl,
+                (left, right) -> left
+        ));
+    }
+
+    private String resolvePreviewUrl(String filePath) {
+        if (isInPublicAssetsDir(filePath)) {
+            return getObjectUrl(filePath);
+        }
+        return getPreviewUrl(filePath);
+    }
+
+    private boolean isInPublicAssetsDir(String filePath) {
+        if (filePath == null || filePath.isBlank()) return false;
+        String dir = normalizePathSegment(publicAssetsDir);
+        if (dir.isEmpty()) return false;
+        String normalizedPath = normalizePathSegment(filePath);
+        return normalizedPath.equals(dir) || normalizedPath.startsWith(dir + "/");
+    }
+
+    private String normalizePathSegment(String path) {
+        if (path == null) return "";
+        String p = path.trim();
+        while (p.startsWith("/")) p = p.substring(1);
+        while (p.endsWith("/")) p = p.substring(0, p.length() - 1);
+        return p;
+    }
+
+    private String buildPresignedGetUrl(String filePath, String contentDispositionType) {
+        if (filePath == null || filePath.isBlank()) return null;
         GetObjectRequest getRequest = GetObjectRequest.builder()
                 .bucket(bucketName)
                 .key(filePath)
+                .responseContentDisposition(contentDispositionType)
                 .build();
 
         GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
                 .getObjectRequest(getRequest)
-                // 有效期 60 分钟
                 .signatureDuration(Duration.ofMinutes(expirationMinute))
                 .build();
-
         PresignedGetObjectRequest presignedRequest = s3Presigner.presignGetObject(presignRequest);
-
         return presignedRequest.url().toString();
     }
 
     /**
-     * KKFILEVIEW 预览
-     * 前端直接 iframe 嵌入这个 URL 即可
+     * 兜底校验：按 filePath 到桶内检查对象是否存在
      */
-    public String getPreviewUrl(String filePath) {
-        // 1. 获取 RustFS 的可访问链接 (带签名或公网链接)
-        String fileUrl = getDownloadUrl(filePath);
-        String base64Url = Base64.getEncoder().encodeToString(fileUrl.getBytes(StandardCharsets.UTF_8));
-        // 3. 对 Base64 字符串进行 URL 编码（防止特殊字符破坏参数）
-        String encodedBase64Url = URLEncoder.encode(base64Url, StandardCharsets.UTF_8);
-        // 4. 拼接最终的预览地址
-        return kkBaseUrl + encodedBase64Url;
+    public boolean existsObject(String filePath) {
+        try {
+            s3Client.headObject(
+                    HeadObjectRequest.builder()
+                            .bucket(bucketName)
+                            .key(filePath)
+                            .build()
+            );
+            return true;
+        } catch (S3Exception e) {
+            return false;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * 删除桶内对象（幂等）
+     */
+    public void deleteObject(String filePath) {
+        if (filePath == null || filePath.isBlank()) return;
+        try {
+            s3Client.deleteObject(
+                    DeleteObjectRequest.builder()
+                            .bucket(bucketName)
+                            .key(filePath)
+                            .build()
+            );
+        } catch (Exception ignored) {
+            // 删除旧主图失败不阻塞后续绑定流程
+        }
+    }
+
+    /**
+     * 内部使用：将 filePath 转成可直接访问的对象 URL（非预签名）
+     */
+    public String getObjectUrl(String filePath) {
+        if (filePath == null || filePath.isBlank()) return null;
+        String trimmedEndpoint = endpoint.endsWith("/") ? endpoint.substring(0, endpoint.length() - 1) : endpoint;
+        String normalizedPath = filePath.startsWith("/") ? filePath.substring(1) : filePath;
+        return trimmedEndpoint + "/" + bucketName + "/" + normalizedPath;
+    }
+
+    /**
+     * 内部使用：按 recordId 批量获取对象 URL（非预签名）
+     */
+    public Map<Long, String> batchGetObjectUrlByRecordIds(List<Long> recordIds) {
+        if (recordIds == null || recordIds.isEmpty()) return Collections.emptyMap();
+        List<Long> validIds = recordIds.stream().filter(id -> id != null && id > 0).distinct().toList();
+        if (validIds.isEmpty()) return Collections.emptyMap();
+        List<SysFileRecord> records = fileRecordService.listByIds(validIds);
+        if (records == null || records.isEmpty()) return Collections.emptyMap();
+        return records.stream()
+                .filter(record -> record.getId() != null)
+                .collect(Collectors.toMap(
+                        SysFileRecord::getId,
+                        record -> getDownloadUrl(record.getFilePath()),
+                        (left, right) -> left
+                ));
     }
 
 

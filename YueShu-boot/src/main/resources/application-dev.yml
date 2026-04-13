@@ -19,15 +19,13 @@ spring:
       idle-timeout: 600000
       max-lifetime: 1800000
 rustfs:
-  endpoint: http://172.20.10.3:9000
+  endpoint: http://192.168.0.207:9000
   access-key: admin
   secret-key: yuetao1999!(((
   region: us-east-1
   bucket: psi-bucket
+  public-assets-dir: public-assets
   expiration-minute: 1440
   upload-size: 52428800
   webhook:
     token: MySecretToken123!
-kkfileview:
-  url: http://172.20.10.3:8012 # KK 服务地址
-  base-url: http://172.20.10.3:8012/onlinePreview?url=

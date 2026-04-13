@@ -46,4 +46,28 @@ public class SysFileRecordServiceImpl extends BaseServiceImpl<SysFileRecordMappe
                 .eq(SysFileRecord::getUploadStatus, true)
                 .orderByDesc(SysFileRecord::getCreateTime));
     }
+
+    @Override
+    public SysFileRecord getByFilePath(String filePath) {
+        return fileRecordMapper.selectOne(
+                new LambdaQueryWrapper<SysFileRecord>().eq(SysFileRecord::getFilePath, filePath)
+        );
+    }
+
+    @Override
+    public SysFileRecord getById(Long id) {
+        return fileRecordMapper.selectById(id);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteById(Long id) {
+        fileRecordMapper.deleteById(id);
+    }
+
+    @Override
+    public List<SysFileRecord> listByIds(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) return List.of();
+        return fileRecordMapper.selectBatchIds(ids);
+    }
 }

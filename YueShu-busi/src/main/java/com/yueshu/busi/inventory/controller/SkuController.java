@@ -58,11 +58,13 @@ public class SkuController extends BaseController<Sku, SkuStockCreateDTO, SkuSto
     @Operation(summary = "分页查询Sku")
     public Result<PageResult<SkuQuery>> querySku(@RequestBody PageQuery<Sku> query,
                                                  @RequestParam(required = false) Long categoryId,
-                                                 @RequestParam(required = false) Long brandId,
+                                                 @RequestParam(required = false) List<Long> brandIds,
+                                                 @RequestParam(required = false) String productName,
+                                                 @RequestParam(required = false) String barCode,
                                                  @RequestParam(required = false) Long stockQuantityBegin,
                                                  @RequestParam(required = false) Long stockQuantityEnd
 
                                                  ) {
-        return Result.success(skuService.querySku(query, categoryId, brandId, stockQuantityBegin, stockQuantityEnd));
+        return Result.success(skuService.querySku(query, categoryId, brandIds, productName, barCode, stockQuantityBegin, stockQuantityEnd));
     }
 }

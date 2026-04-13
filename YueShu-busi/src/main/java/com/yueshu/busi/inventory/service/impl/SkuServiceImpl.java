@@ -14,6 +14,9 @@ import com.yueshu.core.common.PageResult;
 import com.yueshu.core.common.QueryWrapperBuilder;
 import com.yueshu.core.common.ResultCode;
 import com.yueshu.core.exception.BusinessException;
+import com.yueshu.core.rustfs.RustFSStorageService;
+import com.yueshu.core.rustfs.SysFileRecord;
+import com.yueshu.core.rustfs.SysFileRecordService;
 import com.yueshu.core.system.domain.base.BaseDO;
 import com.yueshu.core.system.domain.base.BaseServiceImpl;
 import org.springframework.beans.BeanUtils;
@@ -21,9 +24,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashSet;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -46,25 +51,51 @@ public class SkuServiceImpl extends BaseServiceImpl<SkuMapper, Sku> implements S
     private SpuAttrValueMapper spuAttrValueMapper;
     @Autowired
     private SkuAttrValueMapper skuAttrValueMapper;
+    @Autowired
+    private AttributeMapper attributeMapper;
+    @Autowired
+    private SysFileRecordService sysFileRecordService;
+    @Autowired
+    private RustFSStorageService rustFSStorageService;
 
 
     @Override
-    public PageResult<SkuQuery> querySku(PageQuery<Sku> query, Long categoryId, Long brandId,
-                                         Long stockQuantityBegin, Long stockQuantityEnd) {
+    public PageResult<SkuQuery> querySku(PageQuery<Sku> query,
+                                         Long categoryId,
+                                         List<Long> brandIds,
+                                         String productName,
+                                         String barCode,
+                                         Long stockQuantityBegin,
+                                         Long stockQuantityEnd) {
         long pageNum = Math.max(1, query.getPageNum() == null ? 1 : query.getPageNum());
         long pageSize = Math.max(1, Math.min(query.getPageSize() == null ? 10 : query.getPageSize(), 100));
 
         Page<Sku> mpPage = new Page<>(pageNum, pageSize);
         QueryWrapper<Sku> wrapper = new QueryWrapper<>();
+        // body 的 query 前端将传空（只保留分页字段），这里仍允许未来扩展 sku 表字段条件
         QueryWrapperBuilder.applyConditions(wrapper, query);
 
-        if (categoryId != null || brandId != null) {
+        // sku 表字段：条码
+        if (barCode != null && !barCode.trim().isEmpty()) {
+            wrapper.like("bar_code", barCode.trim());
+        }
+
+        // 商品维度筛选：分类 / 品牌多选 / 商品名称
+        boolean hasProductFilter =
+                categoryId != null ||
+                        (brandIds != null && !brandIds.isEmpty()) ||
+                        (productName != null && !productName.trim().isEmpty());
+
+        if (hasProductFilter) {
             LambdaQueryWrapper<ProductDO> pw = new LambdaQueryWrapper<>();
             if (categoryId != null) {
                 pw.eq(ProductDO::getCategoryId, categoryId);
             }
-            if (brandId != null) {
-                pw.eq(ProductDO::getBrandId, brandId);
+            if (brandIds != null && !brandIds.isEmpty()) {
+                pw.in(ProductDO::getBrandId, brandIds);
+            }
+            if (productName != null && !productName.trim().isEmpty()) {
+                pw.like(ProductDO::getName, productName.trim());
             }
             List<Long> productIds = productMapper.selectList(pw).stream().map(ProductDO::getId).toList();
             if (productIds.isEmpty()) {
@@ -102,26 +133,83 @@ public class SkuServiceImpl extends BaseServiceImpl<SkuMapper, Sku> implements S
         Map<Long, CategoryDO> categoryMap = categoryMapper.selectBatchIds(categoryIdList).stream().collect(Collectors.toMap(BaseDO::getId, item -> item));
 
         List<Long> skuIds = records.stream().map(Sku::getId).toList();
-        List<SkuAttrValueVO> skuValueBySkuIds = getSkuValueBySkuIds(skuIds);
+        List<SkuAttrValue> skuAttrValues = skuAttrValueMapper.selectList(
+                new LambdaQueryWrapper<SkuAttrValue>().in(SkuAttrValue::getSkuId, skuIds)
+        );
+        List<SpuAttrValue> spuAttrValues = spuAttrValueMapper.selectList(
+                new LambdaQueryWrapper<SpuAttrValue>().in(SpuAttrValue::getSpuId, productIds)
+        );
+        Set<Long> mergedAttrValueIds = new LinkedHashSet<>();
+        skuAttrValues.stream().map(SkuAttrValue::getAttrValueId).filter(id -> id != null && id > 0).forEach(mergedAttrValueIds::add);
+        spuAttrValues.stream().map(SpuAttrValue::getAttrValueId).filter(id -> id != null && id > 0).forEach(mergedAttrValueIds::add);
+        Map<Long, String> valueTextMap = mergedAttrValueIds.isEmpty()
+                ? Map.of()
+                : attributeValueMapper.selectBatchIds(mergedAttrValueIds).stream()
+                .collect(Collectors.toMap(BaseDO::getId, AttributeValue::getValueText, (left, right) -> left));
+        Set<Long> spuAttrIds = spuAttrValues.stream()
+                .map(SpuAttrValue::getAttrId)
+                .filter(id -> id != null && id > 0)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<Long, String> attrNameMap = spuAttrIds.isEmpty()
+                ? Map.of()
+                : attributeMapper.selectBatchIds(spuAttrIds).stream()
+                .collect(Collectors.toMap(BaseDO::getId, Attribute::getAttrName, (left, right) -> left));
 
-        Map<Long, String> valueMapBySkuId = skuValueBySkuIds.stream()
-                .collect(Collectors.groupingBy(SkuAttrValueVO::getSkuId,
+        Map<Long, String> valueMapBySkuId = skuAttrValues.stream()
+                .collect(Collectors.groupingBy(
+                        SkuAttrValue::getSkuId,
                         Collectors.collectingAndThen(
                                 Collectors.toList(),
                                 list -> list.stream()
-                                        .sorted(Comparator.comparingInt(SkuAttrValueVO::getSortNo))
-                                        .map(SkuAttrValueVO::getValue)
+                                        .sorted(Comparator.comparingInt(item -> item.getSortNo() == null ? 0 : item.getSortNo()))
+                                        .map(item -> valueTextMap.get(item.getAttrValueId()))
+                                        .filter(value -> value != null && !value.isBlank())
                                         .collect(Collectors.joining("/"))
                         )
                 ));
+        Map<Long, String> spuValueMapByProductId = spuAttrValues.stream()
+                .collect(Collectors.groupingBy(
+                        SpuAttrValue::getSpuId,
+                        Collectors.collectingAndThen(
+                                Collectors.toList(),
+                                list -> list.stream()
+                                        .sorted(Comparator.comparingInt(item -> item.getSortNo() == null ? 0 : item.getSortNo()))
+                                        .map(item -> {
+                                            String value = valueTextMap.get(item.getAttrValueId());
+                                            if (value == null || value.isBlank()) {
+                                                return null;
+                                            }
+                                            String attrName = attrNameMap.get(item.getAttrId());
+                                            if (attrName == null || attrName.isBlank()) {
+                                                return value;
+                                            }
+                                            return attrName + ":" + value;
+                                        })
+                                        .filter(value -> value != null && !value.isBlank())
+                                        .collect(Collectors.joining("\n"))
+                        )
+                ));
+        List<String> mainImagePaths = records.stream()
+                .map(Sku::getMainImageUrl)
+                .filter(path -> path != null && !path.isBlank())
+                .distinct()
+                .toList();
+        Map<String, String> mainImageUrlMap = rustFSStorageService.batchGetPreviewUrlByFilePaths(mainImagePaths);
 
         List<SkuQuery> list = records.stream().map(sku -> {
             SkuQuery skuQuery = new SkuQuery();
             BeanUtils.copyProperties(sku, skuQuery);
             ProductDO spu = productMap.get(sku.getProductId());
-            skuQuery.setBrandName(brandMap.get(spu.getBrandId()).getName());
-            skuQuery.setCategoryName(categoryMap.get(spu.getCategoryId()).getName());
-            skuQuery.setProductName(spu.getName() + "(" + valueMapBySkuId.get(sku.getId()) + ")");
+            if (spu != null) {
+                BrandDO brandDO = brandMap.get(spu.getBrandId());
+                CategoryDO categoryDO = categoryMap.get(spu.getCategoryId());
+                skuQuery.setBrandName(brandDO == null ? null : brandDO.getName());
+                skuQuery.setCategoryName(categoryDO == null ? null : categoryDO.getName());
+                skuQuery.setProductName(spu.getName());
+            }
+            skuQuery.setSpecs(valueMapBySkuId.get(sku.getId()));
+            skuQuery.setSpuValue(spuValueMapByProductId.get(sku.getProductId()));
+            skuQuery.setMainPicturePath(mainImageUrlMap.get(sku.getMainImageUrl()));
             return skuQuery;
         }).toList();
         PageResult<SkuQuery> skuPageResult = new PageResult<>();
@@ -160,7 +248,24 @@ public class SkuServiceImpl extends BaseServiceImpl<SkuMapper, Sku> implements S
         if (sku == null) {
             throw new BusinessException(ResultCode.NOT_FOUND, "SKU不存在");
         }
+        SysFileRecord newRecord = null;
+        if (fileRecordId != null && fileRecordId > 0) {
+            newRecord = sysFileRecordService.getById(fileRecordId);
+            if (newRecord == null) {
+                throw new BusinessException(ResultCode.NOT_FOUND, "主图文件不存在");
+            }
+        }
+        // 替换主图：存在旧主图时先删桶对象，再删记录
+        Long oldFileRecordId = sku.getMainFileRecordId();
+        if (oldFileRecordId != null && oldFileRecordId > 0 && !oldFileRecordId.equals(fileRecordId)) {
+            SysFileRecord oldRecord = sysFileRecordService.getById(oldFileRecordId);
+            if (oldRecord != null) {
+                rustFSStorageService.deleteObject(oldRecord.getFilePath());
+                sysFileRecordService.deleteById(oldFileRecordId);
+            }
+        }
         sku.setMainFileRecordId(fileRecordId);
+        sku.setMainImageUrl(newRecord == null ? null : newRecord.getFilePath());
         this.updateById(sku);
     }
 

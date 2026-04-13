@@ -27,6 +27,8 @@ public class SkuQuery {
 
     private String specs;
 
+    private String spuValue;
+
     private Integer stockQuantity;
 
     private BigDecimal price;
@@ -34,6 +36,8 @@ public class SkuQuery {
     private String baseUnit;
 
     private Long mainFileRecordId;
+
+    private String mainPicturePath;
 
     private String createBy;
 

@@ -8,24 +8,25 @@ import com.yueshu.core.system.constant.BaseEnum;
  */
 public enum BizModule implements BaseEnum {
 
-    AVATAR("AVATAR", "头像"),
-    PRODUCT("PRODUCT", "产品"),
-    CUSTOMER("CUSTOMER", "客户"),
-    SUPPLIER("SUPPLIER", "供应商"),
-    EMPLOYEE("EMPLOYEE", "员工"),
-    ORDER("ORDER", "订单"),
-    BRAND("BRAND", "品牌"),
-    INVENTORY("INVENTORY", "库存"),
-    PURCHASE("PURCHASE", "采购"),
-    SHIPPING("SHIPPING", "物流"),
-    RETURN("RETURN", "退货"),
-    QUALITY("QUALITY", "质检"),
-    SALES("SALES", "销售"),
-    FINANCE("FINANCE", "财务"),
-    REPORT("REPORT", "报表"),
-    CONTRACT("CONTRACT", "合同"),
-    SELF("SELF", "个人"),
-    COMMON("COMMON", "通用");
+    PUBLIC_ASSETS("public-assets", "静态资源"),
+    AVATAR("avatar", "头像"),
+    PRODUCT("product", "产品"),
+    CUSTOMER("customer", "客户"),
+    SUPPLIER("supplier", "供应商"),
+    EMPLOYEE("employee", "员工"),
+    ORDER("order", "订单"),
+    BRAND("brand", "品牌"),
+    INVENTORY("inventory", "库存"),
+    PURCHASE("purchase", "采购"),
+    SHIPPING("shipping", "物流"),
+    RETURN("return", "退货"),
+    QUALITY("quality", "质检"),
+    SALES("sales", "销售"),
+    FINANCE("finance", "财务"),
+    REPORT("report", "报表"),
+    CONTRACT("contract", "合同"),
+    SELF("self", "个人"),
+    COMMON("public-assets", "通用");
 
     @EnumValue
     private final String value;

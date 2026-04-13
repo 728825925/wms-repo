@@ -47,6 +47,10 @@ public class Sku extends BaseDO<Sku> {
     private String baseUnit;
 
     @TableField("main_file_record_id")
-    @Meta(label = "主图文件ID", visible = true, isSearchCondition = true, isAddForm = true, isEditForm = true)
+    @Meta(label = "主图文件ID")
     private Long mainFileRecordId;
+
+    @TableField("main_image_url")
+    @Meta(label = "主图路径")
+    private String mainImageUrl;
 }

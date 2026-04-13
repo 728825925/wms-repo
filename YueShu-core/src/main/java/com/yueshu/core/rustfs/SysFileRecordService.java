@@ -10,4 +10,12 @@ public interface SysFileRecordService {
     void afterUploadHook(RustFsEvent event, String token);
 
     List<SysFileRecord> listByBiz(BizModule bizModule, Long bizId);
+
+    SysFileRecord getByFilePath(String filePath);
+
+    SysFileRecord getById(Long id);
+
+    void deleteById(Long id);
+
+    List<SysFileRecord> listByIds(List<Long> ids);
 }

@@ -18,9 +18,14 @@ public interface SkuService extends BaseService<Sku> {
 
     CategoryAndBrandVO getCategoryAndBrand();
 
-    PageResult<SkuQuery> querySku(PageQuery<Sku> query, Long categoryId, Long brandId,
+    PageResult<SkuQuery> querySku(PageQuery<Sku> query,
+                                  Long categoryId,
+                                  List<Long> brandIds,
+                                  String productName,
+                                  String barCode,
                                   Long stockQuantityBegin, Long stockQuantityEnd);
 
     List<SpuAttrValue> getSpuValueBySpuIds(List<Long> spuIds);
+
     List<SkuAttrValueVO> getSkuValueBySkuIds(List<Long> skuIds);
 }
