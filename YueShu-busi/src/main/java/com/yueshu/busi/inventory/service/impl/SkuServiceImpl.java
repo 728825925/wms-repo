@@ -243,6 +243,77 @@ public class SkuServiceImpl extends BaseServiceImpl<SkuMapper, Sku> implements S
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public void batchDeleteCascade(List<Long> skuIds) {
+        if (skuIds == null || skuIds.isEmpty()) return;
+        List<Long> validSkuIds = skuIds.stream()
+                .filter(id -> id != null && id > 0)
+                .distinct()
+                .toList();
+        if (validSkuIds.isEmpty()) return;
+
+        List<Sku> skuList = skuMapper.selectBatchIds(validSkuIds);
+        if (skuList == null || skuList.isEmpty()) return;
+
+        List<Long> existingSkuIds = skuList.stream()
+                .map(Sku::getId)
+                .filter(id -> id != null && id > 0)
+                .toList();
+        if (existingSkuIds.isEmpty()) return;
+
+        List<Long> affectedProductIds = skuList.stream()
+                .map(Sku::getProductId)
+                .filter(id -> id != null && id > 0)
+                .distinct()
+                .toList();
+        List<Long> mainFileRecordIds = skuList.stream()
+                .map(Sku::getMainFileRecordId)
+                .filter(id -> id != null && id > 0)
+                .distinct()
+                .toList();
+        List<String> skuMainImagePaths = skuList.stream()
+                .map(Sku::getMainImageUrl)
+                .filter(path -> path != null && !path.isBlank())
+                .distinct()
+                .toList();
+
+        skuAttrValueMapper.delete(new LambdaQueryWrapper<SkuAttrValue>().in(SkuAttrValue::getSkuId, existingSkuIds));
+        skuMapper.deleteBatchIds(existingSkuIds);
+        // 同步清理 SKU 主图（RustFS 对象 + 文件记录）
+        if (!mainFileRecordIds.isEmpty()) {
+            List<SysFileRecord> fileRecords = sysFileRecordService.listByIds(mainFileRecordIds);
+            for (SysFileRecord fileRecord : fileRecords) {
+                if (fileRecord == null) continue;
+                rustFSStorageService.deleteObject(fileRecord.getFilePath());
+                sysFileRecordService.deleteById(fileRecord.getId());
+            }
+        } else {
+            // 兼容无 fileRecordId 但仍有历史 mainImageUrl 的场景
+            for (String filePath : skuMainImagePaths) {
+                rustFSStorageService.deleteObject(filePath);
+            }
+        }
+
+        if (affectedProductIds.isEmpty()) return;
+
+        List<Sku> remainSkus = skuMapper.selectList(
+                new LambdaQueryWrapper<Sku>().in(Sku::getProductId, affectedProductIds)
+        );
+        Set<Long> remainProductIds = remainSkus.stream()
+                .map(Sku::getProductId)
+                .filter(id -> id != null && id > 0)
+                .collect(Collectors.toSet());
+
+        List<Long> shouldDeleteProductIds = affectedProductIds.stream()
+                .filter(pid -> !remainProductIds.contains(pid))
+                .toList();
+        if (shouldDeleteProductIds.isEmpty()) return;
+
+        spuAttrValueMapper.delete(new LambdaQueryWrapper<SpuAttrValue>().in(SpuAttrValue::getSpuId, shouldDeleteProductIds));
+        productMapper.deleteBatchIds(shouldDeleteProductIds);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public void bindMainImage(Long skuId, Long fileRecordId) {
         Sku sku = this.getById(skuId);
         if (sku == null) {

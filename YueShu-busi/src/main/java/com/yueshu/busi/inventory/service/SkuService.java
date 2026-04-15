@@ -28,4 +28,6 @@ public interface SkuService extends BaseService<Sku> {
     List<SpuAttrValue> getSpuValueBySpuIds(List<Long> spuIds);
 
     List<SkuAttrValueVO> getSkuValueBySkuIds(List<Long> skuIds);
+
+    void batchDeleteCascade(List<Long> skuIds);
 }

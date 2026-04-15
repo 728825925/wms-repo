@@ -1,13 +1,14 @@
 package com.yueshu.core.rustfs;
 
-import com.yueshu.core.rustfs.dto.RustFsEvent;
-
 import java.util.List;
 
 public interface SysFileRecordService {
     SysFileRecord saveRecord(SysFileRecord sysFileRecord);
 
-    void afterUploadHook(RustFsEvent event, String token);
+    /**
+     * 调用方确认上传完成后回填记录状态（替代原 RustFS webhook）。
+     */
+    void confirmUploadStatus(Long recordId, Boolean uploadStatus);
 
     List<SysFileRecord> listByBiz(BizModule bizModule, Long bizId);
 

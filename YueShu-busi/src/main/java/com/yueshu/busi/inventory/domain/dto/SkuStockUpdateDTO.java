@@ -18,11 +18,14 @@ public class SkuStockUpdateDTO {
     private Long productId;
     @NotBlank
     private String skuCode;
+    private String barCode;
     private String specs;
     @NotNull
     private Integer stockQuantity;
     @NotNull
-    private BigDecimal price;
+    private BigDecimal salePrice;
+    @NotNull
+    private BigDecimal costPrice;
     @NotBlank
     private String baseUnit;
     private Long mainFileRecordId;

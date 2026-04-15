@@ -26,7 +26,6 @@ public class WebMvcConfig implements WebMvcConfigurer {
                     SaRouter.match("/**")
                             .notMatch("/auth/login")
                             .notMatch("/auth/logout")
-                            .notMatch("/system/rustfs/upload-event-hook") // rustfs的webhook回调
                             .notMatch("/swagger-ui/**")
 //                            .notMatch("/swagger-resources/**")
                             .notMatch("/v3/api-docs/**")

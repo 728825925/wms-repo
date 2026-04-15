@@ -47,6 +47,14 @@ public class SkuController extends BaseController<Sku, SkuStockCreateDTO, SkuSto
         return Result.success();
     }
 
+    @SaCheckPermission("inventory:product:delete")
+    @PostMapping("/batch-delete-cascade")
+    @Operation(summary = "批量删除SKU并级联清理关联数据")
+    public Result<Void> batchDeleteCascade(@RequestBody List<Long> skuIds) {
+        skuService.batchDeleteCascade(skuIds);
+        return Result.success();
+    }
+
     @GetMapping("/getAllCategoryAndBrand")
     @Operation(summary = "获取所有分类和品牌")
     public Result<CategoryAndBrandVO> getAllCategoryAndBrand() {

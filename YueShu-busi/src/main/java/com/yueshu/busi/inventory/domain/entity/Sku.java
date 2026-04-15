@@ -38,9 +38,13 @@ public class Sku extends BaseDO<Sku> {
     @Meta(label = "库存数量", visible = true, isSearchCondition = true, isAddForm = true, addRequired = true, isEditForm = true, editRequired = true)
     private Integer stockQuantity;
 
-    @TableField("price")
-    @Meta(label = "销售价", visible = true, isSearchCondition = true, isAddForm = true, addRequired = true, isEditForm = true, editRequired = true)
-    private BigDecimal price;
+    @TableField("sale_price")
+    @Meta(label = "售价", visible = true, isSearchCondition = true, isAddForm = true, addRequired = true, isEditForm = true, editRequired = true)
+    private BigDecimal salePrice;
+
+    @TableField("cost_price")
+    @Meta(label = "成本价", visible = true, isSearchCondition = true, isAddForm = true, addRequired = true, isEditForm = true, editRequired = true)
+    private BigDecimal costPrice;
 
     @TableField("base_unit")
     @Meta(label = "基础单位", visible = true, isAddForm = true, addRequired = true, isEditForm = true, editRequired = true)

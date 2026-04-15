@@ -30,7 +30,9 @@ public class OneKeyGenerateSku {
 
         private Integer stockQuantity;
 
-        private BigDecimal price;
+        private BigDecimal salePrice;
+
+        private BigDecimal costPrice;
 
         private String baseUnit;
 

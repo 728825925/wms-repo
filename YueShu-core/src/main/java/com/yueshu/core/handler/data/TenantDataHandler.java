@@ -44,7 +44,8 @@ public class TenantDataHandler implements TenantLineHandler {
                 "sys_column_config",
 //                "sys_user_role",
                 "sys_dict_type",
-                "sys_dict_item"
+                "sys_dict_item",
+                "sys_region"
         );
         var user = UserContext.getCurrentUser();
         // 登录情况 或者没有租户 或者是平台管理员情况

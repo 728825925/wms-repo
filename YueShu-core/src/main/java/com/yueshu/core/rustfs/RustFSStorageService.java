@@ -2,6 +2,7 @@ package com.yueshu.core.rustfs;
 
 import com.yueshu.core.common.MimeTypeConstants;
 import com.yueshu.core.context.UserContext;
+import com.yueshu.core.rustfs.dto.PresignedUploadResponse;
 import com.yueshu.core.rustfs.dto.UploadRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,7 +19,9 @@ import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignReques
 import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
+import software.amazon.awssdk.core.sync.RequestBody;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
@@ -52,14 +55,19 @@ public class RustFSStorageService {
     @Value("${rustfs.public-assets-dir:public-assets}")
     private String publicAssetsDir;
 
+    /**
+     * 落在 public-assets 目录下的对象：写入该 Cache-Control，后续 GET 时浏览器可按此缓存，减少重复流量
+     */
+    @Value("${rustfs.public-object-cache-control:public, max-age=31536000}")
+    private String publicObjectCacheControl;
 
     /**
      * 上传文件到 RustFS
      *
-     * @return 文件的公开访问 URL（如果桶是公开的）或 objectKey
+     * @return 预签名 URL；公开目录对象另返回 putCacheControl，客户端 PUT 必须带上
      */
     @Transactional(rollbackFor = Exception.class)
-    public String getPresignedUploadUrl(UploadRequest uploadRequest) {
+    public PresignedUploadResponse getPresignedUploadUrl(UploadRequest uploadRequest) {
         if (uploadRequest.getFileSize() > maxFileSize) {
             throw new IllegalArgumentException("文件过大请检查大小");
         }
@@ -80,13 +88,17 @@ public class RustFSStorageService {
 
         fileRecordService.saveRecord(record);
 
-        // 4. 构建 S3 PutObjectRequest
-        PutObjectRequest putObjectRequest = PutObjectRequest.builder()
+        // 4. 构建 S3 PutObjectRequest（不签 content-length，避免客户端长度与签名不一致）
+        PutObjectRequest.Builder putBuilder = PutObjectRequest.builder()
                 .bucket(bucketName)
                 .key(filePath)
-                .contentType(uploadRequest.getContentType())
-                .contentLength(uploadRequest.getFileSize())
-                .build();
+                .contentType(uploadRequest.getContentType());
+        String putCacheControl = null;
+        if (isInPublicAssetsDir(filePath) && publicObjectCacheControl != null && !publicObjectCacheControl.isBlank()) {
+            putCacheControl = publicObjectCacheControl.trim();
+            putBuilder.cacheControl(putCacheControl);
+        }
+        PutObjectRequest putObjectRequest = putBuilder.build();
 
         PutObjectPresignRequest presignRequest = PutObjectPresignRequest.builder()
                 .signatureDuration(Duration.ofMinutes(expirationMinute))
@@ -94,7 +106,7 @@ public class RustFSStorageService {
                 .build();
 
         PresignedPutObjectRequest presignedPut = s3Presigner.presignPutObject(presignRequest);
-        return presignedPut.url().toString();
+        return new PresignedUploadResponse(presignedPut.url().toString(), putCacheControl);
     }
 
     /**
@@ -136,6 +148,9 @@ public class RustFSStorageService {
      * 按 filePath 批量获取预览链接：
      * - 命中 public-assets-dir：返回可直接访问的对象 URL
      * - 其他路径：返回预签名预览 URL（inline）
+     * <p>
+     * 浏览器是否缓存由「对象元数据 Cache-Control」决定，须在 PUT 上传时写入（见 {@link #getPresignedUploadUrl}），
+     * 本方法仅拼 URL，无法单独加 HTTP 缓存头。
      */
     public Map<String, String> batchGetPreviewUrlByFilePaths(List<String> filePaths) {
         if (filePaths == null || filePaths.isEmpty()) return Collections.emptyMap();
@@ -195,6 +210,20 @@ public class RustFSStorageService {
      */
     public boolean existsObject(String filePath) {
         try {
+            return existsObjectStrict(filePath);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * 严格模式检查对象是否存在：
+     * - 存在：true
+     * - 明确不存在(404)：false
+     * - 网络故障/服务异常：抛出异常（由调用方决定是否重试）
+     */
+    public boolean existsObjectStrict(String filePath) {
+        try {
             s3Client.headObject(
                     HeadObjectRequest.builder()
                             .bucket(bucketName)
@@ -203,9 +232,10 @@ public class RustFSStorageService {
             );
             return true;
         } catch (S3Exception e) {
-            return false;
-        } catch (Exception e) {
-            return false;
+            if (e.statusCode() == 404) {
+                return false;
+            }
+            throw e;
         }
     }
 
@@ -224,6 +254,32 @@ public class RustFSStorageService {
         } catch (Exception ignored) {
             // 删除旧主图失败不阻塞后续绑定流程
         }
+    }
+
+    /**
+     * 直接写入文本对象（用于系统初始化生成公共静态 JSON 等）
+     */
+    public void putTextObject(String filePath, String content, String contentType) {
+        if (filePath == null || filePath.isBlank()) {
+            throw new IllegalArgumentException("filePath 不能为空");
+        }
+        String body = content == null ? "" : content;
+        String type = (contentType == null || contentType.isBlank())
+                ? "text/plain; charset=utf-8"
+                : contentType;
+        String cc =
+                publicObjectCacheControl != null && !publicObjectCacheControl.isBlank()
+                        ? publicObjectCacheControl.trim()
+                        : "public, max-age=3600";
+        s3Client.putObject(
+                PutObjectRequest.builder()
+                        .bucket(bucketName)
+                        .key(filePath)
+                        .contentType(type)
+                        .cacheControl(cc)
+                        .build(),
+                RequestBody.fromBytes(body.getBytes(StandardCharsets.UTF_8))
+        );
     }
 
     /**

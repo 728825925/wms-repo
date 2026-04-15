@@ -1,20 +1,20 @@
 package com.yueshu.core.rustfs;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.yueshu.core.rustfs.dto.RustFsEvent;
+import com.yueshu.core.common.ResultCode;
+import com.yueshu.core.exception.BusinessException;
 import com.yueshu.core.rustfs.mapper.SysFileRecordMapper;
 import com.yueshu.core.system.domain.base.BaseServiceImpl;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 @Service
+@Slf4j
 public class SysFileRecordServiceImpl extends BaseServiceImpl<SysFileRecordMapper, SysFileRecord> implements SysFileRecordService {
-    @Value("${rustfs.webhook.token}")
-    private String webhookToken;
 
     @Autowired
     private SysFileRecordMapper fileRecordMapper;
@@ -28,14 +28,18 @@ public class SysFileRecordServiceImpl extends BaseServiceImpl<SysFileRecordMappe
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void afterUploadHook(RustFsEvent event, String token) {
-        if (!("Bearer " + webhookToken).equals(token)) {
-            return;
+    public void confirmUploadStatus(Long recordId, Boolean uploadStatus) {
+        if (recordId == null || recordId <= 0) {
+            throw new BusinessException(ResultCode.VALIDATE_FAILED, "recordId 无效");
         }
-        String key = event.getFirstRecord().s3.object.getDecodedKey();
-        SysFileRecord record = fileRecordMapper.selectOne(new LambdaQueryWrapper<SysFileRecord>().eq(SysFileRecord::getFilePath, key));
-        record.setUploadStatus(true);
+        SysFileRecord record = fileRecordMapper.selectById(recordId);
+        if (record == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "文件记录不存在: " + recordId);
+        }
+        boolean status = uploadStatus != null ? uploadStatus : true;
+        record.setUploadStatus(status);
         fileRecordMapper.updateById(record);
+        log.info("文件上传状态已回填，recordId={}, uploadStatus={}", recordId, status);
     }
 
     @Override

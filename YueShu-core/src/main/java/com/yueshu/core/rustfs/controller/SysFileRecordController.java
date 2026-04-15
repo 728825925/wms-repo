@@ -5,8 +5,9 @@ import com.yueshu.core.common.Result;
 import com.yueshu.core.rustfs.RustFSStorageService;
 import com.yueshu.core.rustfs.SysFileRecord;
 import com.yueshu.core.rustfs.SysFileRecordService;
-import com.yueshu.core.rustfs.dto.RustFsEvent;
+import com.yueshu.core.rustfs.dto.PresignedUploadResponse;
 import com.yueshu.core.rustfs.dto.UploadRequest;
+import com.yueshu.core.rustfs.dto.UploadStatusConfirmRequest;
 import com.yueshu.core.rustfs.dto.UploadVerifyRequest;
 import com.yueshu.core.system.domain.base.BaseController;
 import io.swagger.v3.oas.annotations.Operation;
@@ -38,8 +39,8 @@ public class SysFileRecordController extends BaseController<SysFileRecord, SysFi
     private RustFSStorageService rustFsStorageService;
 
     @PostMapping(value = "/upload-url")
-    @Operation(summary = "获取上传文件的链接")
-    public Result<String> getPresignedUploadUrl(@RequestBody UploadRequest uploadRequest) {
+    @Operation(summary = "获取上传文件的链接（公开目录含 putCacheControl，PUT 须带同名头）")
+    public Result<PresignedUploadResponse> getPresignedUploadUrl(@RequestBody UploadRequest uploadRequest) {
         return Result.success(rustFsStorageService.getPresignedUploadUrl(uploadRequest));
     }
 
@@ -80,13 +81,10 @@ public class SysFileRecordController extends BaseController<SysFileRecord, SysFi
         return Result.success(rustFsStorageService.existsObject(request.getFilePath()));
     }
 
-    @PostMapping(value = "/upload-event-hook")
-    @Operation(summary = "文件hook")
-    public Result<String> uploadEventHook(@RequestHeader(value = "authorization", required = false) String
-                                                  authHeader,
-                                          @RequestBody RustFsEvent event
-    ) {
-        sysFileRecordService.afterUploadHook(event, authHeader);
+    @PostMapping(value = "/confirm-upload-status")
+    @Operation(summary = "按记录ID回填上传状态（调用方自行确认对象已上传后调用）")
+    public Result<Void> confirmUploadStatus(@Valid @RequestBody UploadStatusConfirmRequest request) {
+        sysFileRecordService.confirmUploadStatus(request.getRecordId(), request.getUploadStatus());
         return Result.success();
     }
 

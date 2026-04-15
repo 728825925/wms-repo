@@ -19,13 +19,13 @@ spring:
       idle-timeout: 600000
       max-lifetime: 1800000
 rustfs:
-  endpoint: http://192.168.0.207:9000
+  endpoint: http://127.0.0.1:9000
   access-key: admin
   secret-key: yuetao1999!(((
   region: us-east-1
   bucket: psi-bucket
   public-assets-dir: public-assets
+  # 公开路径对象 GET 时的浏览器缓存（写入对象元数据；预签名 PUT 需客户端带同名 Cache-Control）
+  public-object-cache-control: public, max-age=31536000
   expiration-minute: 1440
   upload-size: 52428800
-  webhook:
-    token: MySecretToken123!
