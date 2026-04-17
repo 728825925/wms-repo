@@ -22,7 +22,7 @@ import java.util.List;
 public class ProductController extends BaseController<ProductDO, ProductCreateDTO, ProductUpdateDTO> {
     @Override
     public String getPermissionPrefix() {
-        return "inventory:product";
+        return "sku";
     }
 
     @Override

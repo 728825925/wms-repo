@@ -24,7 +24,7 @@ public class ProductAttributeValueController extends BaseController<AttributeVal
 
     @Override
     public String getPermissionPrefix() {
-        return "inventory:product-attr";
+        return "product-attr";
     }
 
     @Override

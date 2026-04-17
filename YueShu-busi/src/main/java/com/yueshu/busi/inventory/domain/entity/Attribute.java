@@ -26,11 +26,11 @@ public class Attribute extends BaseDO<Attribute> {
     private AttrType inputType;
 
     @TableField("required_flag")
-    @Meta(label = "是否必填", visible = true, isAddForm = true, isEditForm = true)
+    @Meta(label = "是否必填", type = "switch", visible = true, isAddForm = true, isEditForm = true)
     private Boolean requiredFlag;
 
     @TableField("attr_use")
-    @Meta(label = "参数作用",dictCode = "attr_use", visible = true, isAddForm = true, isEditForm = true)
+    @Meta(label = "参数作用", dictCode = "attr_use", visible = true, isAddForm = true, isEditForm = true)
     private AttrUse attrUse;
 
     @TableField("sort_no")

@@ -15,11 +15,11 @@ import java.util.List;
 public class BrandController extends BaseController<BrandDO, BrandCreateDTO, BrandUpdateDTO> {
     @Override
     public String getPermissionPrefix() {
-        return "inventory:product";
+        return "sku";
     }
 
     @Override
     public List<SFunction<BrandDO, ?>> uniqueField() {
-        return List.of(BrandDO::getBrandCode);
+        return List.of(BrandDO::getName);
     }
 }

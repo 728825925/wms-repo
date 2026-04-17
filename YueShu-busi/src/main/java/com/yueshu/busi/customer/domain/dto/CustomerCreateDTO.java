@@ -18,9 +18,7 @@ public class CustomerCreateDTO {
     @NotNull
     private StoreType storeType;
     private BigDecimal areaSize;
-    @NotBlank
     private String contactPerson;
-    @NotBlank
     private String contactPhone;
     private String provinceCode;
     private String provinceName;

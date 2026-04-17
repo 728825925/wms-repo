@@ -50,6 +50,14 @@ public class Sku extends BaseDO<Sku> {
     @Meta(label = "基础单位", visible = true, isAddForm = true, addRequired = true, isEditForm = true, editRequired = true)
     private String baseUnit;
 
+    @TableField("unit_weight")
+    @Meta(label = "单件重量(kg)", visible = true, isSearchCondition = true, isAddForm = true, isEditForm = true)
+    private BigDecimal unitWeight;
+
+    @TableField("unit_volume")
+    @Meta(label = "单件体积(m³)", visible = true, isSearchCondition = true, isAddForm = true, isEditForm = true)
+    private BigDecimal unitVolume;
+
     @TableField("main_file_record_id")
     @Meta(label = "主图文件ID")
     private Long mainFileRecordId;

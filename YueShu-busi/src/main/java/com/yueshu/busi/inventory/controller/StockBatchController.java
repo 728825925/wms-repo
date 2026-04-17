@@ -15,7 +15,7 @@ import java.util.List;
 public class StockBatchController extends BaseController<StockBatchDO, StockBatchCreateDTO, StockBatchUpdateDTO> {
     @Override
     public String getPermissionPrefix() {
-        return "inventory:stock-batch";
+        return "skubatch";
     }
 
     @Override

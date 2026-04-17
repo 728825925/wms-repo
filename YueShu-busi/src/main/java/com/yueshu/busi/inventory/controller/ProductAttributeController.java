@@ -20,7 +20,7 @@ public class ProductAttributeController extends BaseController<Attribute, Attrib
 
     @Override
     public String getPermissionPrefix() {
-        return "inventory:product-attr";
+        return "product-attr";
     }
 
     @Override

@@ -1,5 +1,7 @@
 package com.yueshu.core.system.domain.base;
 
+import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.bean.copier.CopyOptions;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
@@ -22,6 +24,7 @@ import java.util.List;
  * @author yuetao
  */
 public interface BaseService<T extends BaseDO<T>> extends IService<T> {
+    //default方法 直接在service实现类了 重载即可 参数要一样
     // 校验唯一性
     default void uniqueCheck(T entity, List<SFunction<T, ?>> uniqueField) {
         if (uniqueField.isEmpty()) {
@@ -72,18 +75,13 @@ public interface BaseService<T extends BaseDO<T>> extends IService<T> {
     // 基础更新
     @Transactional(rollbackFor = Exception.class)
     default void baseUpdate(Object obj, List<SFunction<T, ?>> uniqueField)  {
-        T instance;
-        try {
-            instance = getEntityClass().getDeclaredConstructor().newInstance();
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-        BeanUtils.copyProperties(obj, instance);
-        Long id = instance.getId();
-
+        Long id = BeanUtil.getProperty(obj, "id");
+        // 2. 从数据库查询现有数据
         T exist = this.getById(id);
-        BeanUtils.copyProperties(obj, exist);
-
+        if (exist == null) {
+            throw new RuntimeException("数据不存在");
+        }
+        cn.hutool.core.bean.BeanUtil.copyProperties(obj, exist, CopyOptions.create().ignoreNullValue());
         this.uniqueCheck(exist, uniqueField);
         this.updateById(exist);
     }

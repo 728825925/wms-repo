@@ -14,7 +14,7 @@ public class BrandUpdateDTO {
     private Long id;
     @NotBlank
     private String name;
-    private String logo;
-    @NotBlank
-    private String brandCode;
+//    private String logo;
+//    @NotBlank
+//    private String brandCode;
 }

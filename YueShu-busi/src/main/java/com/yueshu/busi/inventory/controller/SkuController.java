@@ -4,6 +4,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import com.yueshu.busi.inventory.domain.dto.*;
 import com.yueshu.busi.inventory.domain.entity.Sku;
+import com.yueshu.busi.inventory.domain.vo.CategoryAndBrandVO;
 import com.yueshu.busi.inventory.domain.vo.SkuQuery;
 import com.yueshu.busi.inventory.service.SkuService;
 import com.yueshu.core.common.PageQuery;
@@ -25,7 +26,7 @@ public class SkuController extends BaseController<Sku, SkuStockCreateDTO, SkuSto
 
     @Override
     public String getPermissionPrefix() {
-        return "inventory:product";
+        return "sku";
     }
 
     @Override
@@ -40,14 +41,7 @@ public class SkuController extends BaseController<Sku, SkuStockCreateDTO, SkuSto
         return Result.success();
     }
 
-    @PostMapping("/stock-change")
-    @Operation(summary = "SKU库存变更(入库/出库)")
-    public Result<Void> changeStock(@Valid @RequestBody SkuStockChangeDTO dto) {
-        skuService.changeStock(dto.getSkuId(), dto.getChangeQty(), dto.getBizType(), dto.getBizNo(), dto.getBatchNo());
-        return Result.success();
-    }
-
-    @SaCheckPermission("inventory:product:delete")
+    @SaCheckPermission("sku:delete")
     @PostMapping("/batch-delete-cascade")
     @Operation(summary = "批量删除SKU并级联清理关联数据")
     public Result<Void> batchDeleteCascade(@RequestBody List<Long> skuIds) {
@@ -61,7 +55,7 @@ public class SkuController extends BaseController<Sku, SkuStockCreateDTO, SkuSto
         return Result.success(skuService.getCategoryAndBrand());
     }
 
-    @SaCheckPermission("inventory:product:view")
+    @SaCheckPermission("sku:view")
     @PostMapping("/list")
     @Operation(summary = "分页查询Sku")
     public Result<PageResult<SkuQuery>> querySku(@RequestBody PageQuery<Sku> query,

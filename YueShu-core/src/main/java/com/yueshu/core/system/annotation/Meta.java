@@ -53,5 +53,4 @@ public @interface Meta {
     String selectValue() default "";
 
     String type() default "";
-
 }

@@ -1,8 +1,8 @@
 package com.yueshu.busi.inventory.service;
 
-import com.yueshu.busi.inventory.domain.dto.CategoryAndBrandVO;
 import com.yueshu.busi.inventory.domain.entity.Sku;
 import com.yueshu.busi.inventory.domain.entity.SpuAttrValue;
+import com.yueshu.busi.inventory.domain.vo.CategoryAndBrandVO;
 import com.yueshu.busi.inventory.domain.vo.SkuAttrValueVO;
 import com.yueshu.busi.inventory.domain.vo.SkuQuery;
 import com.yueshu.core.common.PageQuery;

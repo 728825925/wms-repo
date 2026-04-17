@@ -15,7 +15,7 @@ import java.util.List;
 public class SkuUnitController extends BaseController<SkuUnitDO, SkuUnitCreateDTO, SkuUnitUpdateDTO> {
     @Override
     public String getPermissionPrefix() {
-        return "inventory:sku-unit";
+        return "sku";
     }
 
     @Override

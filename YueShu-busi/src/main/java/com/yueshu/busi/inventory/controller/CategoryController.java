@@ -19,7 +19,7 @@ import java.util.List;
 public class CategoryController extends BaseController<CategoryDO, CategoryCreateDTO, CategoryUpdateDTO> {
     @Override
     public String getPermissionPrefix() {
-        return "inventory:product";
+        return "sku";
     }
 
     @Override

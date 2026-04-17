@@ -11,7 +11,6 @@ import java.time.LocalDateTime;
 
 @EqualsAndHashCode(callSuper = true)
 @Data
-@TableName(autoResultMap = true)
 @ToString
 public abstract class BaseDO<T extends Model<T>> extends Model<T> {
     @TableId(type = IdType.AUTO)
@@ -48,7 +47,7 @@ public abstract class BaseDO<T extends Model<T>> extends Model<T> {
     @Version
     @TableField(value = "version", insertStrategy = FieldStrategy.NOT_NULL)
     @Meta(label = "乐观锁版本")
-    private Integer version = 0;
+    private Integer version;
 
     // 其他业务字段
     @TableField(value = "remark")
