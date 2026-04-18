@@ -5,20 +5,27 @@ import com.yueshu.busi.inventory.domain.dto.*;
 import com.yueshu.busi.inventory.domain.entity.InventoryOrderDO;
 import com.yueshu.busi.inventory.domain.entity.InventoryOrderItemDO;
 import com.yueshu.busi.inventory.domain.entity.LocationDO;
+import com.yueshu.busi.inventory.domain.entity.OrderPriceAuditDO;
 import com.yueshu.busi.inventory.domain.entity.ProductDO;
 import com.yueshu.busi.inventory.domain.entity.Sku;
+import com.yueshu.busi.inventory.domain.entity.StockBatchDO;
 import com.yueshu.busi.inventory.domain.vo.InventoryBatchRecommendVO;
 import com.yueshu.busi.inventory.domain.vo.InventoryOrderDetailVO;
 import com.yueshu.busi.inventory.domain.vo.InventoryOrderItemVO;
+import com.yueshu.busi.inventory.domain.vo.PricingQuoteVO;
 import com.yueshu.busi.inventory.enumclass.InventoryOrderStatus;
 import com.yueshu.busi.inventory.enumclass.InventoryOrderType;
+import com.yueshu.busi.inventory.enumclass.PriceSource;
 import com.yueshu.busi.inventory.mapper.InventoryOrderItemMapper;
 import com.yueshu.busi.inventory.mapper.InventoryOrderMapper;
 import com.yueshu.busi.inventory.mapper.LocationMapper;
+import com.yueshu.busi.inventory.mapper.OrderPriceAuditMapper;
 import com.yueshu.busi.inventory.mapper.ProductMapper;
 import com.yueshu.busi.inventory.mapper.SkuMapper;
+import com.yueshu.busi.inventory.mapper.StockBatchMapper;
 import com.yueshu.busi.inventory.service.InventoryOrderService;
 import com.yueshu.busi.inventory.service.InventoryService;
+import com.yueshu.busi.inventory.service.PricingEngineService;
 import com.yueshu.busi.inventory.service.support.InventoryOrderStateMachine;
 import com.yueshu.core.common.ResultCode;
 import com.yueshu.core.context.UserContext;
@@ -31,11 +38,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
@@ -53,6 +63,12 @@ public class InventoryOrderServiceImpl extends BaseServiceImpl<InventoryOrderMap
     @Autowired
     private LocationMapper locationMapper;
     @Autowired
+    private StockBatchMapper stockBatchMapper;
+    @Autowired
+    private OrderPriceAuditMapper orderPriceAuditMapper;
+    @Autowired
+    private PricingEngineService pricingEngineService;
+    @Autowired
     private RedissonClient redissonClient;
 
     @Override
@@ -65,11 +81,19 @@ public class InventoryOrderServiceImpl extends BaseServiceImpl<InventoryOrderMap
                 .orderType(dto.getOrderType())
                 .orderStatus(InventoryOrderStatus.DRAFT)
                 .warehouseId(dto.getWarehouseId())
+                .settlementType(dto.getSettlementType())
                 .bizNo(resolveBizNo(dto.getBizNo()))
+                .totalAmount(BigDecimal.ZERO)
+                .totalCostAmount(BigDecimal.ZERO)
+                .priceSpecialApproveRequired(false)
                 .build();
         order.setCustomerId(dto.getCustomerId());
         order.setRemark(dto.getRemark());
         this.save(order);
+
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        BigDecimal totalCostAmount = BigDecimal.ZERO;
+        boolean priceSpecialApproveRequired = false;
 
         for (InventoryOrderItemCreateDTO item : dto.getItems()) {
             if (isOutboundType(dto.getOrderType())) {
@@ -87,6 +111,18 @@ public class InventoryOrderServiceImpl extends BaseServiceImpl<InventoryOrderMap
                     providedBatchCode = null;
                 }
 
+                Sku sku = skuMapper.selectById(skuId);
+                BigDecimal unitPrice = normalizeMoney(item.getUnitPrice());
+                String priceSource = PriceSource.MANUAL.getValue();
+                Long matchedRuleId = null;
+                if (unitPrice == null) {
+                    PricingQuoteVO quote = pricingEngineService.quote(buildPricingQuoteDTO(dto.getOrderType(), dto.getCustomerId(), dto.getSettlementType(), item));
+                    unitPrice = normalizeMoney(quote.getUnitPrice());
+                    priceSource = quote.getPriceSource();
+                    matchedRuleId = quote.getMatchedRuleId();
+                }
+                if (unitPrice == null) unitPrice = BigDecimal.ZERO;
+
                 if (providedBatchCode != null) {
                     Integer availableProvided = inventoryService.getAvailableOutboundBatchQty(
                             skuId,
@@ -95,14 +131,30 @@ public class InventoryOrderServiceImpl extends BaseServiceImpl<InventoryOrderMap
                             providedBatchCode
                     );
                     if (availableProvided != null && availableProvided >= requiredAbs) {
+                        BigDecimal unitCost = resolveOutboundUnitCost(skuId, providedBatchCode, normalizeMoney(item.getUnitCost()), sku);
+                        BigDecimal amount = calcAmount(requiredAbs, unitPrice);
+                        BigDecimal costAmount = calcAmount(requiredAbs, unitCost);
                         InventoryOrderItemDO row = InventoryOrderItemDO.builder()
                                 .orderId(order.getId())
                                 .skuId(skuId)
                                 .locationId(locationId)
                                 .changeQty(item.getChangeQty())
                                 .batchCode(providedBatchCode)
+                                .unitPrice(unitPrice)
+                                .amount(amount)
+                                .unitCost(unitCost)
+                                .costAmount(costAmount)
+                                .priceSource(priceSource)
+                                .matchedRuleId(matchedRuleId)
                                 .build();
                         inventoryOrderItemMapper.insert(row);
+                        if (unitPrice.compareTo(unitCost) < 0) {
+                            priceSpecialApproveRequired = true;
+                            insertPriceAudit(order, row, dto.getCustomerId(), unitPrice, unitCost);
+                        }
+
+                        totalAmount = totalAmount.add(amount);
+                        totalCostAmount = totalCostAmount.add(costAmount);
                         continue;
                     }
                 }
@@ -117,6 +169,8 @@ public class InventoryOrderServiceImpl extends BaseServiceImpl<InventoryOrderMap
                 );
                 List<InventoryBatchRecommendVO> batches = inventoryService.recommendOutboundBatches(recommendDTO);
 
+                Map<String, BigDecimal> batchUnitCostMap = resolveBatchUnitCostMap(skuId, batches);
+
                 int remaining = requiredAbs;
                 for (InventoryBatchRecommendVO batch : batches) {
                     if (remaining <= 0) break;
@@ -124,15 +178,36 @@ public class InventoryOrderServiceImpl extends BaseServiceImpl<InventoryOrderMap
                     if (available <= 0) continue;
 
                     int take = Math.min(remaining, available);
+                    BigDecimal unitCost = resolveOutboundUnitCost(
+                            skuId,
+                            batch.getBatchCode(),
+                            normalizeMoney(item.getUnitCost()),
+                            sku,
+                            batchUnitCostMap
+                    );
+                    BigDecimal amount = calcAmount(take, unitPrice);
+                    BigDecimal costAmount = calcAmount(take, unitCost);
                     InventoryOrderItemDO row = InventoryOrderItemDO.builder()
                             .orderId(order.getId())
                             .skuId(skuId)
                             .locationId(locationId)
                             .changeQty(-take) // 出库明细库存变化量固定为负数
                             .batchCode(batch.getBatchCode())
+                            .unitPrice(unitPrice)
+                            .amount(amount)
+                            .unitCost(unitCost)
+                            .costAmount(costAmount)
+                            .priceSource(priceSource)
+                            .matchedRuleId(matchedRuleId)
                             .build();
                     inventoryOrderItemMapper.insert(row);
+                    if (unitPrice.compareTo(unitCost) < 0) {
+                        priceSpecialApproveRequired = true;
+                        insertPriceAudit(order, row, dto.getCustomerId(), unitPrice, unitCost);
+                    }
 
+                    totalAmount = totalAmount.add(amount);
+                    totalCostAmount = totalCostAmount.add(costAmount);
                     remaining -= take;
                 }
 
@@ -149,16 +224,50 @@ public class InventoryOrderServiceImpl extends BaseServiceImpl<InventoryOrderMap
                         item.getChangeQty(),
                         item.getBatchCode()
                 );
+                Sku sku = skuMapper.selectById(item.getSkuId());
+                BigDecimal unitPrice = normalizeMoney(item.getUnitPrice());
+                String priceSource = PriceSource.MANUAL.getValue();
+                Long matchedRuleId = null;
+                if (unitPrice == null) unitPrice = normalizeMoney(sku == null ? null : sku.getCostPrice());
+                if (item.getUnitPrice() == null) {
+                    PricingQuoteVO quote = pricingEngineService.quote(buildPricingQuoteDTO(dto.getOrderType(), dto.getCustomerId(), dto.getSettlementType(), item));
+                    unitPrice = normalizeMoney(quote.getUnitPrice());
+                    priceSource = quote.getPriceSource();
+                    matchedRuleId = quote.getMatchedRuleId();
+                }
+                if (unitPrice == null) unitPrice = BigDecimal.ZERO;
+                BigDecimal unitCost = normalizeMoney(item.getUnitCost());
+                if (unitCost == null) unitCost = unitPrice;
+                BigDecimal amount = calcAmount(Math.abs(item.getChangeQty()), unitPrice);
+                BigDecimal costAmount = calcAmount(Math.abs(item.getChangeQty()), unitCost);
                 InventoryOrderItemDO row = InventoryOrderItemDO.builder()
                         .orderId(order.getId())
                         .skuId(item.getSkuId())
                         .locationId(item.getLocationId())
                         .changeQty(item.getChangeQty())
                         .batchCode(resolvedBatchCode)
+                        .unitPrice(unitPrice)
+                        .amount(amount)
+                        .unitCost(unitCost)
+                        .costAmount(costAmount)
+                        .priceSource(priceSource)
+                        .matchedRuleId(matchedRuleId)
                         .build();
                 inventoryOrderItemMapper.insert(row);
+                if (unitPrice.compareTo(unitCost) < 0) {
+                    priceSpecialApproveRequired = true;
+                    insertPriceAudit(order, row, dto.getCustomerId(), unitPrice, unitCost);
+                }
+
+                totalAmount = totalAmount.add(amount);
+                totalCostAmount = totalCostAmount.add(costAmount);
             }
         }
+
+        order.setTotalAmount(totalAmount);
+        order.setTotalCostAmount(totalCostAmount);
+        order.setPriceSpecialApproveRequired(priceSpecialApproveRequired);
+        this.updateById(order);
         return order.getId();
     }
 
@@ -183,6 +292,7 @@ public class InventoryOrderServiceImpl extends BaseServiceImpl<InventoryOrderMap
         returnInDto.setOrderType(InventoryOrderType.EXCHANGE_IN);
         returnInDto.setWarehouseId(dto.getWarehouseId());
         returnInDto.setCustomerId(dto.getCustomerId());
+        returnInDto.setSettlementType(dto.getSettlementType());
         returnInDto.setBizNo(null); // 不走外部来源号
         returnInDto.setRemark(dto.getRemark());
         returnInDto.setItems(dto.getItemsIn().stream().map(it -> {
@@ -192,6 +302,8 @@ public class InventoryOrderServiceImpl extends BaseServiceImpl<InventoryOrderMap
             row.setChangeQty(Math.abs(it.getChangeQty()));
             // EXCHANGE_IN：batchCode 为空时允许系统自动生成
             row.setBatchCode(null);
+            row.setUnitPrice(it.getUnitPrice());
+            row.setUnitCost(it.getUnitCost());
             return row;
         }).toList());
 
@@ -202,6 +314,7 @@ public class InventoryOrderServiceImpl extends BaseServiceImpl<InventoryOrderMap
         saleOutDto.setOrderType(InventoryOrderType.EXCHANGE_OUT);
         saleOutDto.setWarehouseId(dto.getWarehouseId());
         saleOutDto.setCustomerId(dto.getCustomerId());
+        saleOutDto.setSettlementType(dto.getSettlementType());
         saleOutDto.setBizNo(null); // 不走外部来源号
         saleOutDto.setRemark(dto.getRemark());
         saleOutDto.setItems(dto.getItemsOut().stream().map(it -> {
@@ -215,6 +328,8 @@ public class InventoryOrderServiceImpl extends BaseServiceImpl<InventoryOrderMap
             } else {
                 row.setBatchCode(null); // EXCHANGE_OUT：batchCode 为空时允许系统推荐
             }
+            row.setUnitPrice(it.getUnitPrice());
+            row.setUnitCost(it.getUnitCost());
             return row;
         }).toList());
 
@@ -288,7 +403,9 @@ public class InventoryOrderServiceImpl extends BaseServiceImpl<InventoryOrderMap
             if (isOutboundType(order.getOrderType())) {
                 lockOutboundOrderItems(order, items);
             }
-            InventoryOrderStatus next = InventoryOrderStateMachine.onSubmit(order.getOrderStatus(), order.getOrderType());
+            InventoryOrderStatus next = Boolean.TRUE.equals(order.getPriceSpecialApproveRequired())
+                    ? InventoryOrderStatus.PENDING_APPROVAL
+                    : InventoryOrderStateMachine.onSubmit(order.getOrderStatus(), order.getOrderType());
             order.setOrderStatus(next);
             if (next == InventoryOrderStatus.APPROVED) {
                 order.setOrderStatus(InventoryOrderStatus.APPROVED);
@@ -376,12 +493,119 @@ public class InventoryOrderServiceImpl extends BaseServiceImpl<InventoryOrderMap
                         item.getBatchCode()
                 );
                 inventoryService.changeStock(stockDTO);
+
+                // 入库执行后，把批次成本沉淀到批次档案，供后续出库（FIFO/FEFO）结转成本使用
+                BigDecimal itemUnitCost = normalizeMoney(item.getUnitCost());
+                if (itemUnitCost != null && itemUnitCost.compareTo(BigDecimal.ZERO) > 0
+                        && item.getBatchCode() != null && !item.getBatchCode().isBlank()) {
+                    StockBatchDO batch = stockBatchMapper.selectOne(new LambdaQueryWrapper<StockBatchDO>()
+                            .eq(StockBatchDO::getSkuId, item.getSkuId())
+                            .eq(StockBatchDO::getBatchNo, item.getBatchCode()));
+                    if (batch != null) {
+                        BigDecimal existed = normalizeMoney(batch.getUnitCost());
+                        if (existed == null || existed.compareTo(BigDecimal.ZERO) <= 0) {
+                            batch.setUnitCost(itemUnitCost);
+                            stockBatchMapper.updateById(batch);
+                        }
+                    }
+                }
             }
         }
 
         order.setOrderStatus(InventoryOrderStatus.EXECUTED);
         order.setExecutedAt(LocalDateTime.now());
         this.updateById(order);
+    }
+
+    private BigDecimal normalizeMoney(BigDecimal v) {
+        if (v == null) return null;
+        return v.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private PricingQuoteDTO buildPricingQuoteDTO(
+            InventoryOrderType orderType,
+            Long customerId,
+            com.yueshu.busi.customer.enumclass.SettlementType settlementType,
+            InventoryOrderItemCreateDTO item
+    ) {
+        PricingQuoteDTO quoteDTO = new PricingQuoteDTO();
+        quoteDTO.setSkuId(item.getSkuId());
+        quoteDTO.setCustomerId(customerId);
+        quoteDTO.setSettlementType(settlementType);
+        quoteDTO.setOrderType(orderType);
+        quoteDTO.setQty(item.getChangeQty());
+        quoteDTO.setBizDate(LocalDateTime.now());
+        return quoteDTO;
+    }
+
+    private void insertPriceAudit(InventoryOrderDO order, InventoryOrderItemDO item, Long customerId, BigDecimal unitPrice, BigDecimal bottomLinePrice) {
+        OrderPriceAuditDO audit = OrderPriceAuditDO.builder()
+                .orderId(order.getId())
+                .orderItemId(item.getId())
+                .skuId(item.getSkuId())
+                .customerId(customerId)
+                .inputUnitPrice(unitPrice)
+                .bottomLinePrice(bottomLinePrice)
+                .auditStatus("PENDING")
+                .build();
+        orderPriceAuditMapper.insert(audit);
+    }
+
+    private BigDecimal calcAmount(int absQty, BigDecimal unit) {
+        if (unit == null) return BigDecimal.ZERO;
+        return unit.multiply(BigDecimal.valueOf(absQty)).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private Map<String, BigDecimal> resolveBatchUnitCostMap(Long skuId, List<InventoryBatchRecommendVO> batches) {
+        if (skuId == null || batches == null || batches.isEmpty()) return Map.of();
+        Set<String> batchNos = batches.stream()
+                .map(InventoryBatchRecommendVO::getBatchCode)
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(s -> !s.isBlank())
+                .collect(Collectors.toSet());
+        if (batchNos.isEmpty()) return Map.of();
+        List<StockBatchDO> rows = stockBatchMapper.selectList(new LambdaQueryWrapper<StockBatchDO>()
+                .eq(StockBatchDO::getSkuId, skuId)
+                .in(StockBatchDO::getBatchNo, batchNos));
+        if (rows == null || rows.isEmpty()) return Map.of();
+        return rows.stream()
+                .filter(r -> r.getBatchNo() != null && !r.getBatchNo().isBlank())
+                .collect(Collectors.toMap(
+                        StockBatchDO::getBatchNo,
+                        r -> normalizeMoney(r.getUnitCost()) == null ? BigDecimal.ZERO : normalizeMoney(r.getUnitCost()),
+                        (a, b) -> a
+                ));
+    }
+
+    private BigDecimal resolveOutboundUnitCost(Long skuId, String batchCode, BigDecimal providedUnitCost, Sku sku) {
+        return resolveOutboundUnitCost(skuId, batchCode, providedUnitCost, sku, Map.of());
+    }
+
+    private BigDecimal resolveOutboundUnitCost(
+            Long skuId,
+            String batchCode,
+            BigDecimal providedUnitCost,
+            Sku sku,
+            Map<String, BigDecimal> batchUnitCostMap
+    ) {
+        BigDecimal u = normalizeMoney(providedUnitCost);
+        if (u != null && u.compareTo(BigDecimal.ZERO) > 0) return u;
+        String bn = batchCode == null ? null : batchCode.trim();
+        if (bn != null && !bn.isBlank()) {
+            BigDecimal fromMap = batchUnitCostMap.get(bn);
+            if (fromMap != null && fromMap.compareTo(BigDecimal.ZERO) > 0) return fromMap;
+            // 兜底：单批次查询（避免 map 未包含）
+            StockBatchDO batch = stockBatchMapper.selectOne(new LambdaQueryWrapper<StockBatchDO>()
+                    .eq(StockBatchDO::getSkuId, skuId)
+                    .eq(StockBatchDO::getBatchNo, bn));
+            if (batch != null) {
+                BigDecimal bCost = normalizeMoney(batch.getUnitCost());
+                if (bCost != null && bCost.compareTo(BigDecimal.ZERO) > 0) return bCost;
+            }
+        }
+        BigDecimal skuCost = normalizeMoney(sku == null ? null : sku.getCostPrice());
+        return skuCost == null ? BigDecimal.ZERO : skuCost;
     }
 
     @Override

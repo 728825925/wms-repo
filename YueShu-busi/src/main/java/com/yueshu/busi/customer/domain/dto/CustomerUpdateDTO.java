@@ -1,5 +1,7 @@
 package com.yueshu.busi.customer.domain.dto;
 
+import com.yueshu.busi.customer.enumclass.CustomerLevel;
+import com.yueshu.busi.customer.enumclass.SettlementType;
 import com.yueshu.busi.customer.enumclass.StoreType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -19,6 +21,8 @@ public class CustomerUpdateDTO {
     private String shopName;
     @NotNull
     private StoreType storeType;
+    private CustomerLevel customerLevel;
+    private SettlementType settlementType;
     private BigDecimal areaSize;
     @NotBlank
     private String contactPerson;

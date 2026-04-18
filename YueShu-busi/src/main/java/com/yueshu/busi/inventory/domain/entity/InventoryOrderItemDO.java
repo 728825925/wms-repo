@@ -7,6 +7,8 @@ import com.yueshu.core.system.domain.base.BaseDO;
 import lombok.*;
 import lombok.experimental.Accessors;
 
+import java.math.BigDecimal;
+
 @EqualsAndHashCode(callSuper = true)
 @Data
 @AllArgsConstructor
@@ -34,5 +36,29 @@ public class InventoryOrderItemDO extends BaseDO<InventoryOrderItemDO> {
     @TableField("batch_code")
     @Meta(label = "批次号", visible = true, isSearchCondition = true, isAddForm = true)
     private String batchCode;
+
+    @TableField("unit_price")
+    @Meta(label = "业务单价", visible = true, isSearchCondition = true, isAddForm = true)
+    private BigDecimal unitPrice;
+
+    @TableField("amount")
+    @Meta(label = "业务金额", visible = true, isSearchCondition = true, isAddForm = true)
+    private BigDecimal amount;
+
+    @TableField("unit_cost")
+    @Meta(label = "单位成本", visible = true, isSearchCondition = true, isAddForm = true)
+    private BigDecimal unitCost;
+
+    @TableField("cost_amount")
+    @Meta(label = "成本金额", visible = true, isSearchCondition = true, isAddForm = true)
+    private BigDecimal costAmount;
+
+    @TableField("price_source")
+    @Meta(label = "定价来源", visible = true, isSearchCondition = true, isAddForm = true)
+    private String priceSource;
+
+    @TableField("matched_rule_id")
+    @Meta(label = "命中规则ID", visible = true, isSearchCondition = true, isAddForm = true)
+    private Long matchedRuleId;
 }
 

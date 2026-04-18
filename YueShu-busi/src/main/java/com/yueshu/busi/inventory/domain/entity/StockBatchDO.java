@@ -7,6 +7,7 @@ import com.yueshu.core.system.domain.base.BaseDO;
 import lombok.*;
 import lombok.experimental.Accessors;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @EqualsAndHashCode(callSuper = true)
@@ -29,6 +30,10 @@ public class StockBatchDO extends BaseDO<StockBatchDO> {
     @TableField("quantity")
     @Meta(label = "批次数量", visible = true, isSearchCondition = true, isAddForm = true, addRequired = true, isEditForm = true, editRequired = true)
     private Integer quantity;
+
+    @TableField("unit_cost")
+    @Meta(label = "批次单位成本", visible = true, isSearchCondition = true, isAddForm = true, isEditForm = true)
+    private BigDecimal unitCost;
 
     @TableField("production_date")
     @Meta(label = "生产日期", visible = true, isAddForm = true, isEditForm = true)

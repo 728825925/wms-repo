@@ -1,5 +1,6 @@
 package com.yueshu.busi.inventory.domain.dto;
 
+import com.yueshu.busi.customer.enumclass.SettlementType;
 import com.yueshu.busi.inventory.enumclass.InventoryOrderType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
@@ -16,6 +17,8 @@ public class InventoryOrderCreateDTO {
     private Long warehouseId;
     /** 客户ID（例如销售出库、换货场景必填） */
     private Long customerId;
+    /** 结算方式（现结/月结） */
+    private SettlementType settlementType;
     private String bizNo;
     private String remark;
     @Valid

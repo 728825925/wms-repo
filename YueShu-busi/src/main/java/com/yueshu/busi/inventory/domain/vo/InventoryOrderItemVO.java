@@ -2,6 +2,8 @@ package com.yueshu.busi.inventory.domain.vo;
 
 import lombok.Data;
 
+import java.math.BigDecimal;
+
 @Data
 public class InventoryOrderItemVO {
     private Long id;
@@ -14,5 +16,10 @@ public class InventoryOrderItemVO {
     private String locationName;
     private Integer changeQty;
     private String batchCode;
+
+    private BigDecimal unitPrice;
+    private BigDecimal amount;
+    private BigDecimal unitCost;
+    private BigDecimal costAmount;
 }
 

@@ -1,5 +1,6 @@
 package com.yueshu.busi.inventory.domain.dto;
 
+import com.yueshu.busi.customer.enumclass.SettlementType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -14,6 +15,8 @@ public class InventoryOrderExchangeCreateDTO {
 
     /** 客户ID（换货关联的客户） */
     private Long customerId;
+    /** 结算方式 */
+    private SettlementType settlementType;
 
     private String remark;
 

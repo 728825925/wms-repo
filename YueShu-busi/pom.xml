@@ -40,5 +40,9 @@
             <artifactId>redisson-spring-boot-starter</artifactId>
             <version>3.32.0</version>
         </dependency>
+        <dependency>
+            <groupId>com.alibaba</groupId>
+            <artifactId>easyexcel</artifactId>
+        </dependency>
     </dependencies>
 </project>

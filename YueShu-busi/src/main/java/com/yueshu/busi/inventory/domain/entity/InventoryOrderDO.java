@@ -2,6 +2,7 @@ package com.yueshu.busi.inventory.domain.entity;
 
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.yueshu.busi.customer.enumclass.SettlementType;
 import com.yueshu.busi.inventory.enumclass.InventoryOrderStatus;
 import com.yueshu.busi.inventory.enumclass.InventoryOrderType;
 import com.yueshu.core.system.annotation.Meta;
@@ -9,6 +10,7 @@ import com.yueshu.core.system.domain.base.BaseDO;
 import lombok.*;
 import lombok.experimental.Accessors;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @EqualsAndHashCode(callSuper = true)
@@ -39,9 +41,25 @@ public class InventoryOrderDO extends BaseDO<InventoryOrderDO> {
     @Meta(label = "客户ID", visible = true, isSearchCondition = true, isAddForm = true)
     private Long customerId;
 
+    @TableField("settlement_type")
+    @Meta(label = "结算方式", visible = true, isSearchCondition = true, isAddForm = true)
+    private SettlementType settlementType;
+
     @TableField("biz_no")
     @Meta(label = "业务单号", visible = true, isSearchCondition = true, isAddForm = true)
     private String bizNo;
+
+    @TableField("total_amount")
+    @Meta(label = "订单合计金额", visible = true, isSearchCondition = true, isAddForm = true)
+    private BigDecimal totalAmount;
+
+    @TableField("total_cost_amount")
+    @Meta(label = "订单合计成本", visible = true, isSearchCondition = true, isAddForm = true)
+    private BigDecimal totalCostAmount;
+
+    @TableField("price_special_approve_required")
+    @Meta(label = "是否价格特批", visible = true, isSearchCondition = true, isAddForm = true)
+    private Boolean priceSpecialApproveRequired;
 
     @TableField("approved_by")
     @Meta(label = "审批人", visible = true, isSearchCondition = true, isAddForm = true)

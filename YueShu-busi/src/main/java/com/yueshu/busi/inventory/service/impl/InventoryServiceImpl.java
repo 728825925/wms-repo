@@ -235,7 +235,7 @@ public class InventoryServiceImpl extends BaseServiceImpl<InventoryMapper, Inven
                     .map(InventoryDO::getBatchCode)
                     .filter(Objects::nonNull)
                     .collect(Collectors.toSet());
-            expiryMap = batchCodes.isEmpty() ? Map.of() :
+            Map<String, LocalDate> map = batchCodes.isEmpty() ? Map.of() :
                     stockBatchMapper.selectList(new LambdaQueryWrapper<StockBatchDO>()
                                     .eq(StockBatchDO::getSkuId, dto.getSkuId())
                                     .in(StockBatchDO::getBatchNo, batchCodes))
@@ -245,13 +245,15 @@ public class InventoryServiceImpl extends BaseServiceImpl<InventoryMapper, Inven
                                     StockBatchDO::getExpiryDate,
                                     (a, b) -> a
                             ));
+            final Map<String, LocalDate> expiryMapFinal = map;
             best = candidates.stream()
                     .sorted(Comparator
-                            .comparing((InventoryDO it) -> expiryMap.get(it.getBatchCode()), Comparator.nullsLast(LocalDate::compareTo))
+                            .comparing((InventoryDO it) -> expiryMapFinal.get(it.getBatchCode()), Comparator.nullsLast(LocalDate::compareTo))
                             .thenComparing(InventoryDO::getCreateTime, Comparator.nullsLast((a, b) -> a.compareTo(b)))
                             .thenComparing(InventoryDO::getId, Comparator.nullsLast(Long::compareTo)))
                     .findFirst()
                     .orElse(null);
+            expiryMap = map;
         } else {
             best = candidates.stream()
                     .sorted(Comparator
@@ -307,7 +309,7 @@ public class InventoryServiceImpl extends BaseServiceImpl<InventoryMapper, Inven
                     .map(InventoryDO::getBatchCode)
                     .filter(Objects::nonNull)
                     .collect(Collectors.toSet());
-            expiryMap = batchCodes.isEmpty() ? Map.of() :
+            Map<String, LocalDate> map = batchCodes.isEmpty() ? Map.of() :
                     stockBatchMapper.selectList(new LambdaQueryWrapper<StockBatchDO>()
                                     .eq(StockBatchDO::getSkuId, dto.getSkuId())
                                     .in(StockBatchDO::getBatchNo, batchCodes))
@@ -317,12 +319,14 @@ public class InventoryServiceImpl extends BaseServiceImpl<InventoryMapper, Inven
                                     StockBatchDO::getExpiryDate,
                                     (a, b) -> a
                             ));
+            final Map<String, LocalDate> expiryMapFinal = map;
             sorted = candidates.stream()
                     .sorted(Comparator
-                            .comparing((InventoryDO it) -> expiryMap.get(it.getBatchCode()), Comparator.nullsLast(LocalDate::compareTo))
+                            .comparing((InventoryDO it) -> expiryMapFinal.get(it.getBatchCode()), Comparator.nullsLast(LocalDate::compareTo))
                             .thenComparing(InventoryDO::getCreateTime, Comparator.nullsLast((a, b) -> a.compareTo(b)))
                             .thenComparing(InventoryDO::getId, Comparator.nullsLast(Long::compareTo)))
                     .toList();
+            expiryMap = map;
         } else {
             sorted = candidates.stream()
                     .sorted(Comparator

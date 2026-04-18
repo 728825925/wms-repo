@@ -2,6 +2,8 @@ package com.yueshu.busi.customer.domain.entity;
 
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.yueshu.busi.customer.enumclass.CustomerLevel;
+import com.yueshu.busi.customer.enumclass.SettlementType;
 import com.yueshu.busi.customer.enumclass.StoreType;
 import com.yueshu.core.system.annotation.Meta;
 import com.yueshu.core.system.annotation.MetaTypeConstants;
@@ -27,6 +29,14 @@ public class CustomerDO extends BaseDO<CustomerDO> {
     @TableField("store_type")
     @Meta(label = "店铺类型", dictCode = "store_type", visible = true, isSearchCondition = true, isAddForm = true, addRequired = true, isEditForm = true, editRequired = true)
     private StoreType storeType;
+
+    @TableField("customer_level")
+    @Meta(label = "客户等级", visible = true, isSearchCondition = true, isAddForm = true, isEditForm = true)
+    private CustomerLevel customerLevel;
+
+    @TableField("settlement_type")
+    @Meta(label = "结算方式", visible = true, isSearchCondition = true, isAddForm = true, isEditForm = true)
+    private SettlementType settlementType;
 
     @TableField("area_size")
     @Meta(label = "占地面积(㎡)", visible = true, isAddForm = true, isEditForm = true)
